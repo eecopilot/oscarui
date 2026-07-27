@@ -1,0 +1,62 @@
+screen: TodoDetail
+title: Todo
+
+layout:
+  safeArea: true
+  contentPosition: top
+  contentWidth: compact
+
+state:
+  - name: showDone
+    type: bool
+    default: false
+
+body:
+  - type: column
+    spacing: normal
+    padding: normal
+    align: start
+    children:
+      - type: text
+        role: title
+        value: Buy oat milk
+      - type: text
+        role: body
+        value: The barista kind, not the watery one.
+        color: textSecondary
+      - type: text
+        role: caption
+        value: "Status: open"
+        color: textSecondary
+      - type: button
+        role: primary
+        label: Mark as done
+        action: markDone
+      - type: text
+        role: caption
+        value: Marked as done ✓
+        visibleWhen:
+          state: showDone
+          equals: true
+      - type: button
+        role: ghost
+        label: Edit todo
+        action: editTodo
+      - type: button
+        role: ghost
+        label: Back to list
+        action: backToList
+
+actions:
+  - name: markDone
+    steps: [save]
+  - name: editTodo
+    steps: [navigate]
+    navigation:
+      type: push
+      screen: EditTodo
+  - name: backToList
+    steps: [navigate]
+    navigation:
+      type: push
+      screen: Todos

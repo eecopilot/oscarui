@@ -1,0 +1,53 @@
+screen: Stats
+title: Stats
+
+layout:
+  safeArea: true
+  contentPosition: top
+  contentWidth: compact
+
+state:
+  - name: isRefreshing
+    type: bool
+    default: false
+
+body:
+  - type: column
+    spacing: normal
+    padding: normal
+    align: start
+    children:
+      - type: text
+        role: title
+        value: Stats
+      - type: row
+        spacing: loose
+        children:
+          - type: text
+            role: heading
+            value: 3 total
+          - type: text
+            role: heading
+            value: 1 done
+      - type: text
+        role: caption
+        value: Counts are hand-written — the IR cannot derive them from list state yet
+        color: textSecondary
+      - type: text
+        role: body
+        value: Refreshing…
+        color: textSecondary
+        visibleWhen:
+          state: isRefreshing
+          equals: true
+      - type: button
+        role: ghost
+        label: Back to todos
+        action: backToTodos
+
+actions:
+  - name: backToTodos
+    steps: [navigate]
+    navigation:
+      type: push
+      screen: Todos

@@ -1,0 +1,54 @@
+screen: EditTodo
+title: Edit Todo
+
+layout:
+  safeArea: true
+  contentPosition: top
+  contentWidth: compact
+
+state:
+  - name: editTitle
+    type: string
+    default: Buy oat milk
+  - name: editNote
+    type: string
+
+body:
+  - type: column
+    spacing: normal
+    padding: normal
+    align: start
+    children:
+      - type: text
+        role: title
+        value: Edit Todo
+      - type: text
+        role: caption
+        value: Changes apply to the selected todo
+        color: textSecondary
+      - type: textField
+        bind: editTitle
+        placeholder: Title
+      - type: textField
+        bind: editNote
+        placeholder: Add a note
+      - type: button
+        role: primary
+        label: Save changes
+        action: saveTodo
+      - type: button
+        role: ghost
+        label: Discard
+        action: discardChanges
+
+actions:
+  - name: saveTodo
+    steps: [validate, save, navigate]
+    navigation:
+      type: push
+      screen: Todos
+  - name: discardChanges
+    steps: [navigate]
+    navigation:
+      type: push
+      screen: Todos

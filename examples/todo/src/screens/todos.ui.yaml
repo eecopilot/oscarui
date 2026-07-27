@@ -1,0 +1,82 @@
+screen: Todos
+entry: true
+title: My Todos
+
+layout:
+  safeArea: true
+  contentPosition: top
+  contentWidth: normal
+
+state:
+  - name: newTodoTitle
+    type: string
+  - name: isEmpty
+    type: bool
+    default: false
+  - name: todos
+    type: list
+    item:
+      fields:
+        - name: title
+          type: string
+        - name: status
+          type: string
+    default:
+      - title: Buy oat milk
+        status: open
+      - title: Ship phase 4 hardening
+        status: done
+      - title: Write the IR authoring guide
+        status: open
+
+body:
+  - type: column
+    spacing: normal
+    padding: normal
+    align: start
+    children:
+      - type: text
+        role: title
+        value: My Todos
+      - type: text
+        role: caption
+        value: Plan the day, one row at a time
+        color: textSecondary
+      - type: textField
+        bind: newTodoTitle
+        placeholder: What needs doing?
+      - type: button
+        role: primary
+        label: Add todo
+        action: addTodo
+      - type: text
+        role: body
+        value: All clear — nothing to do
+        color: textSecondary
+        visibleWhen:
+          state: isEmpty
+          equals: true
+      - use: component
+        path: ../components/todoRow.ui.yaml
+        for: todo in todos
+        title: todo.title
+        status: todo.status
+        onOpen: openTodo
+      - type: button
+        role: ghost
+        label: View stats
+        action: showStats
+
+actions:
+  - name: addTodo
+    steps: [validate, save]
+  - name: openTodo
+    steps: [navigate]
+    navigation:
+      type: push
+      screen: TodoDetail
+  - name: showStats
+    steps: [navigate]
+    navigation:
+      type: push
+      screen: Stats
