@@ -66,6 +66,14 @@ npm test
 npm run author:loop
 ```
 
+测量 AI 一次通过率(让模型按任务描述生成新 screen,再对每个回复跑 validate + build;需要本机 `claude` CLI,或用 `--generator` 指定其他生成命令):
+
+```sh
+npm run ai:eval
+```
+
+报告输出到 `.aic/ai-eval.md`,包含通过率和失败反例。
+
 生成并保存两端截图：
 
 ```sh
