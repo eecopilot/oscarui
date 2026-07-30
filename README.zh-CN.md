@@ -131,6 +131,13 @@ npm run dry-run:ios
 npm run dry-run:android
 ```
 
+如果只想真实编译两端宿主工程,但不启动模拟器/Emulator(CI 跑的就是这组命令):
+
+```sh
+npm run compile:ios
+npm run compile:android
+```
+
 如果要真实构建、安装并启动 App：
 
 ```sh
@@ -143,6 +150,8 @@ Runtime Mode 保持为可选能力，稳定默认路径仍是 Compile Mode：
 ```sh
 npm run dry-run:ios:runtime
 npm run dry-run:android:runtime
+npm run compile:ios:runtime
+npm run compile:android:runtime
 npm run dev:ios:runtime
 npm run dev:android:runtime
 ```

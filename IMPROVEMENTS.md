@@ -7,11 +7,11 @@
 
 这两条不解决,项目的两个核心卖点("生成真正可编译的原生 App"、"AI 只改 IR 就能写 App")就始终停留在未被证明的状态。
 
-- [ ] **CI 编译生成的原生代码**
+- [x] **CI 编译生成的原生代码**
   - 现状:CI 只有 ubuntu 上的 Node 侧检查,golden 测试只证明生成器输出稳定,不证明输出能编译。模板引入 Swift/Kotlin 语法错误时 CI 仍然全绿。
-  - [ ] Android:ubuntu job 上用 Gradle 编译生成的 Compose 宿主工程(Compile Mode + Runtime Mode)
-  - [ ] iOS:macOS runner 上用 `xcodebuild` 编译生成的 SwiftUI 宿主工程(Compile Mode + Runtime Mode)
-  - [ ] 验收标准:向模板人为注入一个语法错误,CI 必须变红
+  - [x] Android:ubuntu job 上用 Gradle 编译生成的 Compose 宿主工程(Compile Mode + Runtime Mode)
+  - [x] iOS:macOS runner 上用 `xcodebuild` 编译生成的 SwiftUI 宿主工程(Compile Mode + Runtime Mode)
+  - [x] 验收标准:向模板人为注入一个语法错误,CI 必须变红(已本地验证:注入后 `compile:android` / `compile:ios` 均以退出码 1 失败)
 - [x] **AI 一次通过率 eval**
   - 现状:AI authoring 是项目灵魂,但没有任何数据证明模型能可靠产出合法 IR。
   - [x] 建一组任务描述(10–20 个,覆盖表单/列表/导航/组件)—— 12 个任务在 `tests/ai-eval/tasks.yaml`

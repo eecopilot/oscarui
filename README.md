@@ -131,6 +131,13 @@ npm run dry-run:ios
 npm run dry-run:android
 ```
 
+Compile the generated native hosts without launching a simulator or emulator (CI runs these same commands):
+
+```sh
+npm run compile:ios
+npm run compile:android
+```
+
 Build, install, and launch the apps:
 
 ```sh
@@ -143,6 +150,8 @@ Runtime Mode stays opt-in; Compile Mode remains the default stable path:
 ```sh
 npm run dry-run:ios:runtime
 npm run dry-run:android:runtime
+npm run compile:ios:runtime
+npm run compile:android:runtime
 npm run dev:ios:runtime
 npm run dev:android:runtime
 ```
