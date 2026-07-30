@@ -102,6 +102,40 @@ Component use inside a list:
     equals: true
 ```
 
+## Text interpolation
+
+A `text` value may mix literal text with `{placeholder}` references to scalar
+state or props, so one node can render both:
+
+```yaml
+state:
+  - name: userName
+    type: string
+    default: Ada
+  - name: unreadCount
+    type: int
+    default: 3
+
+body:
+  - type: text
+    value: "Hi {userName}, you have {unreadCount} unread"
+```
+
+Rules:
+
+- A placeholder names scalar state or a scalar prop. Inside a list
+  `itemTemplate` it may also be `{item.field}`.
+- `int` and `bool` render the same way `bind` renders them (`3`, `true`).
+- Write `{{` and `}}` for literal braces: `"{{draft}}"` renders `{draft}`.
+- An unmatched `{` or `}`, an empty `{}`, or a placeholder naming something
+  undeclared or non-scalar is a validation error — `validate` fails rather than
+  emitting the brace literally.
+- Interpolation also works in `listRow` `title` and `subtitle`. `button.label`
+  and `textField.placeholder` are literal-only for now.
+
+`bind` remains available as the shorthand for a whole-value binding —
+`bind: userName` is equivalent to `value: "{userName}"`.
+
 ## Native application configuration
 
 ```yaml

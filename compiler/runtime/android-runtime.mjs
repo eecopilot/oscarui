@@ -338,6 +338,30 @@ private fun RuntimeNode(
         context.props.containsKey(binding) -> context.props[binding] ?: ""
         else -> state.values[binding] ?: ""
     }
+    // Mirrors compiler/renderer/interpolation.mjs so Runtime Mode renders the
+    // same text as Compile Mode: a "{name}" placeholder resolves, and a doubled
+    // brace is a literal brace.
+    fun interpolate(template: String): String {
+        if (!template.contains('{') && !template.contains('}')) return template
+        val output = StringBuilder()
+        var index = 0
+        while (index < template.length) {
+            val character = template[index]
+            if ((character == '{' || character == '}') && index + 1 < template.length && template[index + 1] == character) {
+                output.append(character); index += 2; continue
+            }
+            if (character == '{') {
+                val end = template.indexOf('}', index + 1)
+                if (end != -1) {
+                    val name = template.substring(index + 1, end)
+                    if (name.isNotEmpty()) output.append(resolve(name).display())
+                    index = end + 1; continue
+                }
+            }
+            output.append(character); index += 1
+        }
+        return output.toString()
+    }
     fun visible(): Boolean {
         val condition = node.optJSONObject("visibleWhen") ?: return true
         val actual = resolve(condition.string("state"))
@@ -366,7 +390,7 @@ private fun RuntimeNode(
             verticalAlignment = when (node.string("align", "center")) { "start" -> Alignment.Top; "end" -> Alignment.Bottom; else -> Alignment.CenterVertically }
         ) { node.objects("children").forEach { RuntimeNode(it, screen, screenName, bundle, state, navigator, actions, context) } }
         "text" -> Text(
-            text = if (node.has("bind")) resolve(node.string("bind")).display() else node.string("value"),
+            text = if (node.has("bind")) resolve(node.string("bind")).display() else interpolate(node.string("value")),
             style = tokens.textStyle(node.string("role", "body")), color = tokens.color(node.string("color", "textPrimary")), modifier = modifier
         )
         "image" -> AsyncImage(
@@ -400,8 +424,8 @@ private fun RuntimeNode(
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(tokens.spacing("normal"))
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(tokens.spacing("tight"))) {
-                Text(if (node.has("titleBind")) resolve(node.string("titleBind")).display() else node.string("title"), style = tokens.textStyle("body"), color = tokens.color("textPrimary"))
-                if (node.has("subtitle") || node.has("subtitleBind")) Text(if (node.has("subtitleBind")) resolve(node.string("subtitleBind")).display() else node.string("subtitle"), style = tokens.textStyle("caption"), color = tokens.color("textSecondary"))
+                Text(if (node.has("titleBind")) resolve(node.string("titleBind")).display() else interpolate(node.string("title")), style = tokens.textStyle("body"), color = tokens.color("textPrimary"))
+                if (node.has("subtitle") || node.has("subtitleBind")) Text(if (node.has("subtitleBind")) resolve(node.string("subtitleBind")).display() else interpolate(node.string("subtitle")), style = tokens.textStyle("caption"), color = tokens.color("textSecondary"))
             }
             Text("›", style = tokens.textStyle("heading"), color = tokens.color("chevron"))
         }

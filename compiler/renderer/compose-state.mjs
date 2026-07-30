@@ -1,4 +1,4 @@
-import { esc, indent } from '../util.mjs';
+import { escKotlin, esc, indent } from '../util.mjs';
 import { listItemType } from './ir-utils.mjs';
 
 export const KT_TYPE = { string: 'String', bool: 'Boolean', int: 'Int', double: 'Double' };
@@ -7,7 +7,7 @@ export const KT_PROP_TYPE = { ...KT_TYPE, action: '() -> Unit' };
 const KT_DEFAULT = { string: '""', bool: 'false', int: '0', double: '0.0' };
 
 export function kotlinLiteral(value, type) {
-  if (type === 'string') return `"${esc(value ?? '')}"`;
+  if (type === 'string') return `"${escKotlin(value ?? '')}"`;
   if (type === 'bool') return value === true ? 'true' : 'false';
   if (type === 'double') return value === undefined ? '0.0' : String(value);
   return value === undefined ? '0' : String(value);

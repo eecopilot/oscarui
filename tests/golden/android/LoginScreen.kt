@@ -29,6 +29,7 @@ interface LoginActions {
 fun LoginScreen(actions: LoginActions, navigator: OscarNavigator) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var buildName by remember { mutableStateOf("Phase 4") }
 
     Box(
         modifier = Modifier.fillMaxSize().background(Theme.Colors.background).safeDrawingPadding(),
@@ -45,7 +46,7 @@ fun LoginScreen(actions: LoginActions, navigator: OscarNavigator) {
                 color = Theme.Colors.textPrimary
             )
             Text(
-                text = "Sign in to continue",
+                text = "Sign in to continue — build ${buildName}",
                 style = Theme.Typography.caption,
                 color = Theme.Colors.textSecondary
             )

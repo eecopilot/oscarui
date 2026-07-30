@@ -1,7 +1,8 @@
-import { indent, esc, pascal } from '../util.mjs';
+import { indent, escKotlin, pascal } from '../util.mjs';
 import { actionInvocation, applyVisibility } from './compose-expressions.mjs';
 import { emitComponentNode } from './compose-components.mjs';
 import { emitsGroupedRow, isItemBinding, itemBindingField } from './ir-utils.mjs';
+import { parseTextTemplate } from './interpolation.mjs';
 
 const KEYBOARD = { email: 'KeyboardType.Email', number: 'KeyboardType.Number', phone: 'KeyboardType.Phone' };
 
@@ -21,13 +22,28 @@ function addRootContentSize(modifiers, layout) {
   modifiers.push(`.widthIn(max = Theme.Size.content${pascal(layout.contentWidth)})`, '.fillMaxWidth()');
 }
 
+function bindingExpression(binding) {
+  return isItemBinding(binding) ? `item.${itemBindingField(binding)}` : binding;
+}
+
+// Renders `value` as a Kotlin string literal, turning `{binding}` placeholders
+// into `${expr}` template expressions. Always built from parsed segments so
+// escaped braces (`{{`) collapse to a single brace in the output.
+function templateLiteral(value) {
+  const { segments } = parseTextTemplate(value);
+  const body = segments
+    .map(segment => (segment.binding ? `\${${bindingExpression(segment.binding)}}` : escKotlin(segment.literal)))
+    .join('');
+  return `"${body}"`;
+}
+
 function textExpression(value, bind, ctx) {
   if (bind) {
     if (isItemBinding(bind)) return `item.${itemBindingField(bind)}`;
     if (ctx.bindings?.has(bind)) return bind;
     return `${bind}.toString()`;
   }
-  return `"${esc(value ?? '')}"`;
+  return templateLiteral(value ?? '');
 }
 
 function emitRawNode(node, ctx) {
@@ -58,7 +74,7 @@ function emitRawNode(node, ctx) {
     case 'text':
       return [
         'Text(',
-        `    text = ${node.bind ? (isItemBinding(node.bind) ? `item.${itemBindingField(node.bind)}` : `${node.bind}.toString()`) : `"${esc(node.value)}"`},`,
+        `    text = ${node.bind ? (isItemBinding(node.bind) ? `item.${itemBindingField(node.bind)}` : `${node.bind}.toString()`) : templateLiteral(node.value)},`,
         `    style = Theme.Typography.${node.role ?? 'body'},`,
         `    color = Theme.Colors.${node.color ?? 'textPrimary'}`,
         ')',
@@ -69,7 +85,7 @@ function emitRawNode(node, ctx) {
       mods.push(`.clip(RoundedCornerShape(Theme.Radius.${node.radius ?? 'none'}))`);
       return [
         'AsyncImage(',
-        `    model = "${esc(node.url)}",`,
+        `    model = "${escKotlin(node.url)}",`,
         '    contentDescription = null,',
         '    contentScale = ContentScale.Crop,',
         `    modifier = ${mods.join('')}`,
@@ -87,7 +103,7 @@ function emitRawNode(node, ctx) {
       ];
       const label = [
         `    Text(`,
-        `        text = "${esc(node.label)}",`,
+        `        text = "${escKotlin(node.label)}",`,
         '        style = Theme.Typography.body',
         '    )',
       ];
@@ -182,7 +198,7 @@ function emitRawNode(node, ctx) {
         `onValueChange = { ${node.bind} = it }`,
       ];
       if (node.placeholder)
-        args.push(`placeholder = { Text("${esc(node.placeholder)}", style = Theme.Typography.body, color = Theme.Colors.placeholder) }`);
+        args.push(`placeholder = { Text("${escKotlin(node.placeholder)}", style = Theme.Typography.body, color = Theme.Colors.placeholder) }`);
       if (node.secure) args.push('visualTransformation = PasswordVisualTransformation()');
       if (node.keyboard && node.keyboard !== 'default')
         args.push(`keyboardOptions = KeyboardOptions(keyboardType = ${KEYBOARD[node.keyboard]})`);

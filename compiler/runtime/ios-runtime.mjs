@@ -413,7 +413,7 @@ struct RuntimeNodeView: View {
             }
             .padding(tokens.spacing(node["padding"] as? String ?? "none"))
         case "text":
-            Text(node["bind"] is String ? resolve(node["bind"] as! String).text : node["value"] as? String ?? "")
+            Text(node["bind"] is String ? resolve(node["bind"] as! String).text : interpolate(node["value"] as? String ?? ""))
                 .font(tokens.font(node["role"] as? String ?? "body"))
                 .foregroundStyle(tokens.color(node["color"] as? String ?? "textPrimary"))
         case "image":
@@ -520,7 +520,34 @@ struct RuntimeNodeView: View {
 
     private func boundText(literal: String, binding: String) -> String {
         if let name = node[binding] as? String { return resolve(name).text }
-        return node[literal] as? String ?? ""
+        return interpolate(node[literal] as? String ?? "")
+    }
+
+    // Mirrors compiler/renderer/interpolation.mjs so Runtime Mode renders the
+    // same text as Compile Mode: a "{name}" placeholder resolves, and a doubled
+    // brace is a literal brace.
+    private func interpolate(_ template: String) -> String {
+        guard template.contains("{") || template.contains("}") else { return template }
+        var output = ""
+        var index = template.startIndex
+        while index < template.endIndex {
+            let character = template[index]
+            let next = template.index(after: index)
+            if character == "{" || character == "}", next < template.endIndex, template[next] == character {
+                output.append(character)
+                index = template.index(after: next)
+                continue
+            }
+            if character == "{", next < template.endIndex, let end = template[next...].firstIndex(of: "}") {
+                let name = String(template[next..<end])
+                if !name.isEmpty { output.append(resolve(name).text) }
+                index = template.index(after: end)
+                continue
+            }
+            output.append(character)
+            index = next
+        }
+        return output
     }
 
     @ViewBuilder private var runtimeComponent: some View {

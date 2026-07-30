@@ -12,6 +12,9 @@ state:
     type: string
   - name: password
     type: string
+  - name: buildName
+    type: string
+    default: Phase 4
 
 body:
   - type: column
@@ -24,7 +27,7 @@ body:
         value: Welcome back
       - type: text
         role: caption
-        value: Sign in to continue
+        value: "Sign in to continue — build {buildName}"
         color: textSecondary
       - type: textField
         bind: email

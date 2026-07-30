@@ -10,6 +10,12 @@ state:
   - name: isEmpty
     type: bool
     default: false
+  - name: release
+    type: string
+    default: Phase 4
+  - name: screenCount
+    type: int
+    default: 2
   - name: projects
     type: list
     item:
@@ -36,6 +42,12 @@ body:
       - type: text
         role: body
         value: Cross-platform UI from deterministic IR
+        color: textSecondary
+      # Interpolation: literals mixed with state, an escaped brace, and a `$`
+      # that must stay literal on Android.
+      - type: text
+        role: caption
+        value: "{release} — {screenCount} screens, {{free}} for $0"
         color: textSecondary
       - type: text
         role: body
