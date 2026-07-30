@@ -7,6 +7,14 @@ export function esc(s) {
   return String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
 }
 
+// Kotlin string literals additionally treat `$` as the start of a template, so
+// an unescaped `$name` in IR text would silently resolve against a generated
+// variable on Android while rendering literally on iOS. Escape it to keep the
+// two platforms in agreement.
+export function escKotlin(s) {
+  return esc(s).replace(/\$/g, '\\$');
+}
+
 export function pascal(s) {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }

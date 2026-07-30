@@ -13,6 +13,8 @@ struct DashboardView: View {
     }
 
     @State private var isEmpty: Bool = false
+    @State private var release: String = "Phase 4"
+    @State private var screenCount: Int = 2
     @State private var projects: [ProjectsItem] = [
         ProjectsItem(id: 0, name: "Login screen", platform: "SwiftUI / Compose"),
         ProjectsItem(id: 1, name: "Phase 2 shell", platform: "Navigation + lists")
@@ -31,6 +33,9 @@ struct DashboardView: View {
                         .foregroundStyle(Theme.Colors.textPrimary)
                     Text("Cross-platform UI from deterministic IR")
                         .font(Theme.Typography.body)
+                        .foregroundStyle(Theme.Colors.textSecondary)
+                    Text("\(release) — \(screenCount) screens, {free} for $0")
+                        .font(Theme.Typography.caption)
                         .foregroundStyle(Theme.Colors.textSecondary)
                     if isEmpty == true {
                         Text("No projects yet")

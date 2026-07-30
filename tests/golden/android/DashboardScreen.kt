@@ -34,6 +34,8 @@ interface DashboardActions {
 @Composable
 fun DashboardScreen(actions: DashboardActions, navigator: OscarNavigator) {
     var isEmpty by remember { mutableStateOf<Boolean>(false) }
+    var release by remember { mutableStateOf("Phase 4") }
+    var screenCount by remember { mutableStateOf<Int>(2) }
     val projects = remember { listOf(
         ProjectsItem(id = 0, name = "Login screen", platform = "SwiftUI / Compose"),
         ProjectsItem(id = 1, name = "Phase 2 shell", platform = "Navigation + lists")
@@ -56,6 +58,11 @@ fun DashboardScreen(actions: DashboardActions, navigator: OscarNavigator) {
             Text(
                 text = "Cross-platform UI from deterministic IR",
                 style = Theme.Typography.body,
+                color = Theme.Colors.textSecondary
+            )
+            Text(
+                text = "${release} — ${screenCount} screens, {free} for \$0",
+                style = Theme.Typography.caption,
                 color = Theme.Colors.textSecondary
             )
             if (isEmpty == true) {

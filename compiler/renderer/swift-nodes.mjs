@@ -2,6 +2,7 @@ import { indent, esc } from '../util.mjs';
 import { actionInvocationLines, applyVisibility } from './swift-expressions.mjs';
 import { emitComponentNode } from './swift-components.mjs';
 import { emitsGroupedRow, isItemBinding, itemBindingField } from './ir-utils.mjs';
+import { parseTextTemplate } from './interpolation.mjs';
 
 const KEYBOARD = { email: '.emailAddress', number: '.numberPad', phone: '.phonePad', default: '.default' };
 
@@ -13,13 +14,28 @@ function alignHStack(a) {
   return { start: '.top', center: '.center', end: '.bottom' }[a ?? 'center'];
 }
 
+function bindingExpression(binding) {
+  return isItemBinding(binding) ? `item.${itemBindingField(binding)}` : binding;
+}
+
+// Renders `value` as a Swift string literal, turning `{binding}` placeholders
+// into `\(expr)` interpolations. Always built from parsed segments so escaped
+// braces (`{{`) collapse to a single brace in the output.
+function templateLiteral(value) {
+  const { segments } = parseTextTemplate(value);
+  const body = segments
+    .map(segment => (segment.binding ? `\\(${bindingExpression(segment.binding)})` : esc(segment.literal)))
+    .join('');
+  return `"${body}"`;
+}
+
 function textExpression(value, bind, ctx) {
   if (bind) {
     if (isItemBinding(bind)) return `item.${itemBindingField(bind)}`;
     if (ctx.bindings?.has(bind)) return bind;
     return `String(${bind})`;
   }
-  return `"${esc(value ?? '')}"`;
+  return templateLiteral(value ?? '');
 }
 
 function emitRawNode(node, ctx) {
@@ -40,7 +56,7 @@ function emitRawNode(node, ctx) {
     case 'text': {
       const text = node.bind
         ? (isItemBinding(node.bind) ? `item.${itemBindingField(node.bind)}` : `String(${node.bind})`)
-        : `"${esc(node.value)}"`;
+        : templateLiteral(node.value);
       const lines = [`Text(${text})`];
       lines.push(`    .font(Theme.Typography.${node.role ?? 'body'})`);
       lines.push(`    .foregroundStyle(Theme.Colors.${node.color ?? 'textPrimary'})`);

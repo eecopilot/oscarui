@@ -7,6 +7,18 @@ layout:
   contentWidth: compact
 
 state:
+  # 标题/备注/状态用 string state 绑定,证明 text 能渲染 state。
+  # default 仍是写死的示例数据,因为导航还不能传参,详情页无从得知点了哪一项
+  # (IMPROVEMENTS.md P1「导航传参 + 屏幕入参声明」)。
+  - name: todoTitle
+    type: string
+    default: Buy oat milk
+  - name: todoNote
+    type: string
+    default: The barista kind, not the watery one.
+  - name: todoStatus
+    type: string
+    default: open
   - name: showDone
     type: bool
     default: false
@@ -19,14 +31,15 @@ body:
     children:
       - type: text
         role: title
-        value: Buy oat milk
+        bind: todoTitle
       - type: text
         role: body
-        value: The barista kind, not the watery one.
+        bind: todoNote
         color: textSecondary
+      # 字面量 + state 混排,靠文本插值一个节点搞定。
       - type: text
         role: caption
-        value: "Status: open"
+        value: "Status: {todoStatus}"
         color: textSecondary
       - type: button
         role: primary

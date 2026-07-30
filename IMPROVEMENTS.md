@@ -27,12 +27,15 @@
 ## P1 — 能力补齐
 
 - [ ] **Dogfood 发现的 IR 表达缺口**(来源:`examples/todo/NOTES.md`,按疼痛程度排序)
-  - [ ] text 节点绑定 state(目前 state 无法渲染到 listRow/textField 之外的任何地方)
+  - [x] ~~text 节点绑定 state~~ —— **2026-07-30 复核:此缺口不成立,原记录有误。** `text: {bind: stateName}` 自 Phase 2(`18f9df0`)起就已端到端可用:schema `textBinding`、`compiler/validation/nodes.mjs` 校验必须指向标量 state/prop、两端渲染器分别产出 `Text(String(x))` 与 `x.toString()`(string/int/bool 均已实测 validate + build 通过)。真实缺口是下一条的文本插值,已在 `examples/todo/NOTES.md` 更正。
+  - [x] text 文本插值(literal 与 state 混排,如 `Status: {status}`)—— **2026-07-30 完成。** `value` 支持 `{name}` / `{item.field}` 占位符,`{{`/`}}` 为字面花括号。参考实现 `compiler/renderer/interpolation.mjs`,编译模式两端产出 `"\(x)"` / `"${x}"`,Runtime Mode 的两个原生解释器各自实现同一套语义(契约由 `npm run interpolation:test` 锁住)。占位符按 `bind` 同规则校验(必须是已声明的标量 state/prop),花括号不配对、空 `{}`、引用非标量一律 validate 报错。同时覆盖 `listRow` 的 `title`/`subtitle`;`button.label` 与 `textField.placeholder` 暂仍为纯字面量。
+    - 验证:两端 Compile + Runtime 四个宿主全部真实编译通过;Android 上 Compile 与 Runtime 截图**逐字节相同**(SHA-256 一致),iOS 差异 0.176% 仅来自状态栏时钟。
   - [ ] 导航传参 + 屏幕入参声明(详情页无法知道点了哪一项)
   - [ ] 声明式列表/状态变更原语(append/remove/update/toggle)
   - [ ] 派生状态(count/filter 级别的 computed state)
   - [ ] 声明式返回导航(`type: pop`)
   - [ ] `steps` 动词校验(目前任意字符串都通过 validate)
+  - [x] **顺带修掉的既存 bug:Kotlin 字符串字面量未转义 `$`**(2026-07-30 实测发现)。`value: "Total $showImage items"` 在 Android 上被 Kotlin 当成字符串模板,静默渲染成 "Total true items"(`$showImage` 解析到了生成的同名变量),iOS 则原样显示 `$showImage`——两端静默不一致且不报错、能编译通过。已新增 `escKotlin()` 并应用到全部由 IR 内容生成的 Kotlin 字面量(text、listRow 标题/副标题、button label、textField placeholder、image url、string state 默认值)。
 
 - [ ] **补齐真实 App 必需的 UI 节点**(现有约 10 种节点,第一周就会撞墙)
   - [ ] 控件:`toggle`、`picker`、`slider`、`checkbox`
@@ -45,10 +48,16 @@
   - [ ] 节点级 a11y 标签(VoiceOver/TalkBack)、动态字体
   - [ ] 文案抽离与多语言资源生成
   - [ ] 验收标准:至少作为独立阶段写入 ROADMAP,不再缺席
-- [ ] **像素级视觉回归**
-  - 现状:`snapshots:diff` 只比较截图元数据,错位/颜色/截断检测不到,"两端一致"靠人眼。
-  - [ ] 引入像素 diff(可容忍阈值 + 忽略区域),替代或增强元数据比较
-  - [ ] 与 `snapshots:accept` 基线机制打通
+- [ ] **像素级视觉回归**(baseline 回归已完成,跨端一致性仍缺)
+  - 现状(2026-07-30 复核修正):原记录"只比较截图元数据"把两条独立的路径混为一谈了。
+    - baseline 回归**已经是真像素比较**:`compiler/png-diff.mjs` 做 zlib inflate + Paeth 反滤波真解码 PNG,`visual:review` 用它比 `snapshots/baseline/`,`pixelDiffRatio > 0.001` 判定变更、`> 0.05` 或画布尺寸不一致判定高风险。
+    - 仍是元数据比较的是 `snapshots:diff`,也就是 **iOS↔Android 跨端一致性**那条路:`compiler/snapshot-diff.mjs` 只看宽高、字节数差,错位/颜色/截断检测不到,"两端一致"仍靠人眼。
+  - [x] 引入像素 diff(可容忍阈值),与 baseline 基线比较 —— `compiler/png-diff.mjs` + `visual:review`
+  - [x] 与 `snapshots:accept` 基线机制打通 —— `acceptVisualBaselines` 写 `snapshots/baseline/`,`reviewVisualBaselines` 读同一目录
+  - [ ] 让 `snapshots:diff` 的跨端比较也走 `comparePngFiles`,替代现在的元数据比较
+  - [ ] 忽略区域(ignore regions):目前完全没有,动态内容只能靠全局阈值容忍
+  - [ ] **截图未等待应用就绪**(2026-07-30 实测发现):`snapshots:runtime` 在 Android 上截到了启动闪屏,导致 `snapshots:runtime-parity` 报出 7.1% 的假差异;手动重截后同一对比是 0.000%(逐字节相同)。需要在截图前等待首帧/窗口就绪,否则像素 diff 的数字随机不可信。
+  - [ ] 截图只覆盖入口屏:`snapshots` 截的是当前显示的屏幕,非入口屏(如 Dashboard)完全不在比对范围内,需要能按屏幕导航后逐屏截图
 
 ## P2 — 发布与合规
 

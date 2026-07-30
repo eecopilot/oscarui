@@ -1,4 +1,5 @@
 import { hasToken } from './tokens.mjs';
+import { parseTextTemplate } from '../renderer/interpolation.mjs';
 
 export function nodeSemanticProblems(ir, tokens, componentsByName) {
   const errors = [];
@@ -28,12 +29,34 @@ export function nodeSemanticProblems(ir, tokens, componentsByName) {
     return true;
   }
 
+  function checkScalarReference(binding, listContext, label, add) {
+    if (listFieldProblem(binding, listContext, label, add)) return;
+    const value = stateNames.get(binding) ?? propNames.get(binding);
+    if (!value) add(`${label} references undeclared state or prop "${binding}"`);
+    else if (value.type === 'list' || value.type === 'action') add(`${label} "${binding}" must reference scalar state or prop`);
+  }
+
+  // `value: "Status: {status}"` — every placeholder resolves like a `bind`, and
+  // malformed braces are reported here rather than reaching the renderers.
+  function checkTextTemplate(value, listContext, label, add) {
+    if (typeof value !== 'string') return;
+    const { segments, errors } = parseTextTemplate(value);
+    for (const problem of errors) add(`${label}: ${problem}`);
+    for (const segment of segments) {
+      if (segment.binding) checkScalarReference(segment.binding, listContext, `${label} placeholder`, add);
+    }
+  }
+
   function checkTextBinding(node, listContext, add) {
-    if (node.type !== 'text' || !node.bind) return;
-    if (listFieldProblem(node.bind, listContext, 'text bind', add)) return;
-    const value = stateNames.get(node.bind) ?? propNames.get(node.bind);
-    if (!value) add(`text binds to undeclared state or prop "${node.bind}"`);
-    else if (value.type === 'list' || value.type === 'action') add(`text bind "${node.bind}" must reference scalar state or prop`);
+    if (node.type !== 'text') return;
+    if (node.bind) {
+      if (listFieldProblem(node.bind, listContext, 'text bind', add)) return;
+      const value = stateNames.get(node.bind) ?? propNames.get(node.bind);
+      if (!value) add(`text binds to undeclared state or prop "${node.bind}"`);
+      else if (value.type === 'list' || value.type === 'action') add(`text bind "${node.bind}" must reference scalar state or prop`);
+      return;
+    }
+    checkTextTemplate(node.value, listContext, 'text value', add);
   }
 
   function checkListRowBinding(node, listContext, key, add) {
@@ -110,6 +133,10 @@ export function nodeSemanticProblems(ir, tokens, componentsByName) {
     checkTextBinding(node, listContext, add);
     checkListRowBinding(node, listContext, 'titleBind', add);
     checkListRowBinding(node, listContext, 'subtitleBind', add);
+    if (node.type === 'listRow') {
+      checkTextTemplate(node.title, listContext, 'listRow title', add);
+      checkTextTemplate(node.subtitle, listContext, 'listRow subtitle', add);
+    }
     checkComponentCall(node, listContext, add);
 
     if (node.type === 'textField' && !stateNames.has(node.bind)) {

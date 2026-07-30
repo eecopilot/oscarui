@@ -9,6 +9,7 @@ protocol LoginActions {
 struct LoginView: View {
     @State private var email: String = ""
     @State private var password: String = ""
+    @State private var buildName: String = "Phase 4"
     let actions: LoginActions
     @ObservedObject var router: OscarRouter
 
@@ -21,7 +22,7 @@ struct LoginView: View {
                     Text("Welcome back")
                         .font(Theme.Typography.title)
                         .foregroundStyle(Theme.Colors.textPrimary)
-                    Text("Sign in to continue")
+                    Text("Sign in to continue — build \(buildName)")
                         .font(Theme.Typography.caption)
                         .foregroundStyle(Theme.Colors.textSecondary)
                     TextField("", text: $email, prompt: Text("Email").foregroundColor(Theme.Colors.placeholder))

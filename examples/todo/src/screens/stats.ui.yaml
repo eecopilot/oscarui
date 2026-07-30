@@ -7,6 +7,15 @@ layout:
   contentWidth: compact
 
 state:
+  # 计数用 int state,通过文本插值渲染成 "3 total"。
+  # 仍然是手写的 default 而不是从 todos 算出来的 —— 缺的是派生状态
+  # (IMPROVEMENTS.md P1「派生状态」)。
+  - name: totalCount
+    type: int
+    default: 3
+  - name: doneCount
+    type: int
+    default: 1
   - name: isRefreshing
     type: bool
     default: false
@@ -23,15 +32,16 @@ body:
       - type: row
         spacing: loose
         children:
+          # 文本插值:字面量 + state 混排在同一个 text 节点里。
           - type: text
             role: heading
-            value: 3 total
+            value: "{totalCount} total"
           - type: text
             role: heading
-            value: 1 done
+            value: "{doneCount} done"
       - type: text
         role: caption
-        value: Counts are hand-written — the IR cannot derive them from list state yet
+        value: Counts render from state, but are seeded defaults — the IR cannot derive them from list state yet
         color: textSecondary
       - type: text
         role: body
