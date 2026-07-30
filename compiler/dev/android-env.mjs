@@ -78,8 +78,12 @@ export function ensureGradle(root) {
   const cached = cachedGradle(root);
   if (cached) return cached;
 
-  const globalGradle = findTool('gradle');
-  if (globalGradle) return globalGradle;
+  // AIC_GRADLE_DIST=pinned skips any system gradle so CI always builds with
+  // the AGP-compatible ANDROID_GRADLE_VERSION instead of whatever the runner ships.
+  if (process.env.AIC_GRADLE_DIST !== 'pinned') {
+    const globalGradle = findTool('gradle');
+    if (globalGradle) return globalGradle;
+  }
 
   const curl = findTool('curl') || '/usr/bin/curl';
   const unzip = findTool('unzip') || '/usr/bin/unzip';

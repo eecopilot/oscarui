@@ -66,6 +66,14 @@ Generate deterministic feedback for the next AI authoring pass:
 npm run author:loop
 ```
 
+Measure the first-try AI authoring pass rate (asks a model to write new screens from task prompts, then runs validate + build on each reply; requires the `claude` CLI or a custom `--generator`):
+
+```sh
+npm run ai:eval
+```
+
+The report lands in `.aic/ai-eval.md` with the pass rate and failure counter-examples.
+
 Build, launch, and save screenshots from both platforms:
 
 ```sh
@@ -123,6 +131,13 @@ npm run dry-run:ios
 npm run dry-run:android
 ```
 
+Compile the generated native hosts without launching a simulator or emulator (CI runs these same commands):
+
+```sh
+npm run compile:ios
+npm run compile:android
+```
+
 Build, install, and launch the apps:
 
 ```sh
@@ -135,6 +150,8 @@ Runtime Mode stays opt-in; Compile Mode remains the default stable path:
 ```sh
 npm run dry-run:ios:runtime
 npm run dry-run:android:runtime
+npm run compile:ios:runtime
+npm run compile:android:runtime
 npm run dev:ios:runtime
 npm run dev:android:runtime
 ```

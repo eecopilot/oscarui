@@ -6,6 +6,7 @@ import { emitThemeKotlin, emitScreenKotlin, emitComponentKotlin } from './compos
 import { emitAppSwift } from './ios-shell.mjs';
 import { doctorIos, devIos, dryRunIos } from './ios-dev.mjs';
 import { doctorAndroid, devAndroid, dryRunAndroid } from './android-dev.mjs';
+import { compileAndroid, compileIos } from './native-compile.mjs';
 import { ensureNativeActionStubs } from './native-actions.mjs';
 import { captureSnapshots } from './snapshots.mjs';
 import { runAuthorLoop } from './author-loop.mjs';
@@ -249,6 +250,22 @@ else if (cmd === 'dev:android:runtime') {
   const { screens, appConfig } = buildRuntime();
   devAndroid(ROOT, screens, appConfig, { mode: 'runtime' });
 }
+else if (cmd === 'compile:ios') {
+  const { appConfig } = build();
+  compileIos(ROOT, appConfig);
+}
+else if (cmd === 'compile:ios:runtime') {
+  const { appConfig } = buildRuntime();
+  compileIos(ROOT, appConfig, { mode: 'runtime' });
+}
+else if (cmd === 'compile:android') {
+  const { screens, appConfig } = build();
+  compileAndroid(ROOT, screens, appConfig);
+}
+else if (cmd === 'compile:android:runtime') {
+  const { screens, appConfig } = buildRuntime();
+  compileAndroid(ROOT, screens, appConfig, { mode: 'runtime' });
+}
 else if (cmd === 'runtime:install:ios') {
   const project = validateRuntime();
   installRuntimeIos(ROOT, project.appConfig, process.argv[3]);
@@ -277,6 +294,6 @@ else if (cmd === 'snapshots:runtime') {
   captureSnapshots(ROOT, screens, { variant: 'runtime' });
 }
 else {
-  console.log('usage: node compiler/aic.mjs <validate|build|runtime:validate|build:runtime|runtime:selftest|runtime:parity|runtime:install:ios|runtime:install:android|author:loop|figma:import|snapshots|snapshots:runtime|snapshots:diff|snapshots:runtime-parity|snapshots:accept|visual:review|plugins:validate|doctor:ios|dry-run:ios|dev:ios|dry-run:ios:runtime|dev:ios:runtime|doctor:android|dry-run:android|dev:android|dry-run:android:runtime|dev:android:runtime>');
+  console.log('usage: node compiler/aic.mjs <validate|build|runtime:validate|build:runtime|runtime:selftest|runtime:parity|runtime:install:ios|runtime:install:android|author:loop|figma:import|snapshots|snapshots:runtime|snapshots:diff|snapshots:runtime-parity|snapshots:accept|visual:review|plugins:validate|doctor:ios|dry-run:ios|compile:ios|dev:ios|dry-run:ios:runtime|compile:ios:runtime|dev:ios:runtime|doctor:android|dry-run:android|compile:android|dev:android|dry-run:android:runtime|compile:android:runtime|dev:android:runtime>');
   process.exit(1);
 }

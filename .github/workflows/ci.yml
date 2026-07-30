@@ -32,3 +32,41 @@ jobs:
       - run: npm ci
       - run: npm run pack:check
       - run: npm run publish:dry-run
+
+  compile-android:
+    runs-on: ubuntu-latest
+    env:
+      AIC_GRADLE_DIST: pinned
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            .aic/android/.gradle-dist
+          key: compile-android-${{ runner.os }}-${{ hashFiles('compiler/scaffold/android-template.mjs') }}
+      - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+      - run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-35" "build-tools;35.0.0" > /dev/null'
+      - run: npm ci
+      - run: npm run compile:android
+      - run: npm run compile:android:runtime
+
+  compile-ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run compile:ios
+      - run: npm run compile:ios:runtime
