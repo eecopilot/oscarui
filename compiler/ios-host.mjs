@@ -72,6 +72,15 @@ export function prepareIosHost(root, config = {}, options = {}) {
   };
 }
 
+export function iosCompileCommand(root, config = {}) {
+  const ios = iosConfig(config);
+  const iosRoot = path.join(root, '.aic/ios');
+  const project = path.join(iosRoot, `${ios.appName}.xcodeproj`);
+  const derivedData = path.join(iosRoot, 'DerivedData');
+
+  return ['xcodebuild', ['-quiet', '-project', project, '-scheme', ios.appName, '-configuration', 'Debug', '-destination', 'generic/platform=iOS Simulator', '-derivedDataPath', derivedData, 'CODE_SIGNING_ALLOWED=NO', 'build']];
+}
+
 export function iosCommandPlan(root, simulator = { udid: '<simulator-udid>' }, config = {}) {
   const ios = iosConfig(config);
   const iosRoot = path.join(root, '.aic/ios');
