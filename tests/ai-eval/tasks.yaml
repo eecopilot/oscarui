@@ -1,0 +1,132 @@
+# OscarUI AI authoring eval tasks.
+#
+# Each task asks a model to add ONE new screen file to the default template
+# project, which already contains the Login and Dashboard screens and the
+# ProjectCard component. The harness (compiler/ai-eval.mjs) copies the
+# template into a temp project, sends the task prompt plus a fixed authoring
+# context to the generator, saves the returned YAML as
+# src/screens/<id>.ui.yaml, and then runs validate + build.
+#
+# A task passes when validate and build both succeed on the FIRST model
+# response. Keep prompts written as realistic product requests, not DSL
+# instructions — the eval measures whether a model can one-shot valid IR
+# from the same context an AI agent would have in this repo.
+#
+# Constraints for task design (v1):
+# - one new screen file per task; no edits to existing files
+# - navigation may only target the existing Login / Dashboard screens
+# - never ask for entry: true (the template already has an entry screen)
+
+tasks:
+  - id: signup-form
+    screen: Signup
+    prompt: >
+      Add a sign-up screen named "Signup". It needs a title, a short caption
+      under the title, email and password text fields plus a password
+      confirmation field, a primary "Create account" button that submits the
+      form and then takes the user to the Dashboard screen, and a ghost
+      "Back to sign in" button that takes the user to the Login screen.
+
+  - id: profile-editor
+    screen: Profile
+    prompt: >
+      Add a profile editing screen named "Profile". It shows a title, a
+      caption explaining that changes are saved to the account, a text field
+      for the display name, a text field for a short bio, and a primary
+      "Save changes" button that saves the profile.
+
+  - id: feedback-form
+    screen: Feedback
+    prompt: >
+      Add a feedback screen named "Feedback". It has a title, a text field
+      for the reporter email, a text field for the feedback message, and a
+      primary "Send feedback" button that submits the feedback and then
+      returns the user to the Dashboard screen. After the form, show a small
+      secondary-colored thank-you note that is only visible when a boolean
+      "submitted" state is true.
+
+  - id: search-screen
+    screen: Search
+    prompt: >
+      Add a search screen named "Search". It has a title, a text field bound
+      to the current query, and a list of results where each result has a
+      name and a category. Render each result as a list row showing the name
+      as the row title and the category as the row subtitle, and open the
+      result when the row is tapped. Include two sample results as default
+      list data.
+
+  - id: archive-list
+    screen: Archive
+    prompt: >
+      Add an archived-projects screen named "Archive". It shows a title, a
+      short caption, and a list of archived projects where each project has
+      a name and a platform. Reuse the existing ProjectCard component to
+      render each project, showing the project name as the card title and
+      the platform as the subtitle, and trigger a restoreProject action when
+      a card is selected. Include two sample archived projects as default
+      list data.
+
+  - id: team-list
+    screen: Team
+    prompt: >
+      Add a team screen named "Team". It shows a title and a list of team
+      members, where each member has a name and a role. Render each member
+      as a list row with the name as the title and the role as the subtitle,
+      and open the member when the row is tapped. Provide three sample
+      members as default data.
+
+  - id: welcome-screen
+    screen: Welcome
+    prompt: >
+      Add a marketing welcome screen named "Welcome". It shows a large
+      product title, a one-line value proposition in secondary text color, a
+      product image, and a primary "Get started" button that takes the user
+      to the Login screen. Center the content on the screen.
+
+  - id: inbox-empty-state
+    screen: Inbox
+    prompt: >
+      Add an inbox screen named "Inbox". It shows a title and a list of
+      messages, where each message has a sender and a subject rendered as a
+      list row (sender as title, subject as subtitle) that opens the message
+      when tapped. When a boolean "isEmpty" state is true, show a secondary
+      "No messages yet" text instead of relying on the list content. Include
+      two sample messages as default data.
+
+  - id: about-screen
+    screen: About
+    prompt: >
+      Add an about screen named "About". It shows the app title, a body
+      paragraph describing the app, a caption with the version string
+      "Version 1.0.0" in secondary text color, and a ghost "Go to dashboard"
+      button that opens the Dashboard screen.
+
+  - id: onboarding-choice
+    screen: Onboarding
+    prompt: >
+      Add an onboarding screen named "Onboarding". It shows a title asking
+      "How do you want to start?", a caption under it, and then two buttons
+      side by side in one horizontal row: a primary "Sign in" button that
+      opens the Login screen and a ghost "Explore first" button that opens
+      the Dashboard screen.
+
+  - id: project-detail
+    screen: ProjectDetail
+    prompt: >
+      Add a project detail screen named "ProjectDetail". It shows a title, a
+      body line with the project summary, and a primary "Show details"
+      button that triggers a toggleDetails action. Below the button, show a
+      details section (a heading plus a body paragraph) that is only visible
+      when a boolean "showDetails" state is true.
+
+  - id: stats-overview
+    screen: Stats
+    prompt: >
+      Add a statistics screen named "Stats". It shows a title, then one
+      horizontal row with two texts: "12 screens" and "2 platforms". Below
+      that, show a list of recent builds where each build has a label and a
+      status, rendered as list rows (label as title, status as subtitle)
+      that open the build when tapped, with two sample builds as default
+      data. Show a secondary "Refreshing…" text only when a boolean
+      "isRefreshing" state is true, and finish with a ghost "Back to
+      dashboard" button that opens the Dashboard screen.

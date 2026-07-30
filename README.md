@@ -66,6 +66,14 @@ Generate deterministic feedback for the next AI authoring pass:
 npm run author:loop
 ```
 
+Measure the first-try AI authoring pass rate (asks a model to write new screens from task prompts, then runs validate + build on each reply; requires the `claude` CLI or a custom `--generator`):
+
+```sh
+npm run ai:eval
+```
+
+The report lands in `.aic/ai-eval.md` with the pass rate and failure counter-examples.
+
 Build, launch, and save screenshots from both platforms:
 
 ```sh

@@ -38,6 +38,7 @@
     "runtime:install:ios": "node compiler/aic.mjs runtime:install:ios",
     "runtime:install:android": "node compiler/aic.mjs runtime:install:android",
     "author:loop": "node compiler/aic.mjs author:loop",
+    "ai:eval": "node compiler/ai-eval.mjs",
     "figma:import": "node compiler/aic.mjs figma:import",
     "plugins:validate": "node compiler/aic.mjs plugins:validate",
     "doctor:ios": "node compiler/aic.mjs doctor:ios",

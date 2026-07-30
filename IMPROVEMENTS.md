@@ -12,12 +12,12 @@
   - [x] Android:ubuntu job 上用 Gradle 编译生成的 Compose 宿主工程(Compile Mode + Runtime Mode)
   - [x] iOS:macOS runner 上用 `xcodebuild` 编译生成的 SwiftUI 宿主工程(Compile Mode + Runtime Mode)
   - [x] 验收标准:向模板人为注入一个语法错误,CI 必须变红(已本地验证:注入后 `compile:android` / `compile:ios` 均以退出码 1 失败)
-- [ ] **AI 一次通过率 eval**
+- [x] **AI 一次通过率 eval**
   - 现状:AI authoring 是项目灵魂,但没有任何数据证明模型能可靠产出合法 IR。
-  - [ ] 建一组任务描述(10–20 个,覆盖表单/列表/导航/组件)
-  - [ ] 让模型从任务描述生成 `*.ui.yaml`,自动跑 `validate` + `build`,统计一次通过率
-  - [ ] 输出确定性报告(如 `.aic/ai-eval.md`),失败样本沉淀为 Phase 5 文档的反例素材
-  - [ ] 验收标准:能给出一个可复现的通过率数字,并随 DSL/文档改进可对比
+  - [x] 建一组任务描述(10–20 个,覆盖表单/列表/导航/组件)—— 12 个任务在 `tests/ai-eval/tasks.yaml`
+  - [x] 让模型从任务描述生成 `*.ui.yaml`,自动跑 `validate` + `build`,统计一次通过率 —— `npm run ai:eval`,生成器可插拔(默认 `claude -p`,可用 `--generator` 替换)
+  - [x] 输出确定性报告(如 `.aic/ai-eval.md`),失败样本沉淀为 Phase 5 文档的反例素材
+  - [x] 验收标准:能给出一个可复现的通过率数字,并随 DSL/文档改进可对比 —— 首次基线 2026-07-27:`claude -p --model sonnet` 一次通过 **11/12(92%)**;唯一失败是 image 节点契约(schema 要求 `url`),指向 Phase 5 需补的 AI reference 文档
 - [ ] **Dogfood 一个真实小 App**
   - 现状:例子只有 login/dashboard/showcase,IR 设计缺口只有做真实 App 才会暴露。
   - [ ] 选一个真实场景的小 App(3–5 个页面,含网络请求、加载/错误态)
