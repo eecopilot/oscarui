@@ -11,3 +11,6 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
+
+# Example app build artifacts (rebuild with OSCARUI_PROJECT_ROOT)
+examples/*/generated/

@@ -18,13 +18,21 @@
   - [x] 让模型从任务描述生成 `*.ui.yaml`,自动跑 `validate` + `build`,统计一次通过率 —— `npm run ai:eval`,生成器可插拔(默认 `claude -p`,可用 `--generator` 替换)
   - [x] 输出确定性报告(如 `.aic/ai-eval.md`),失败样本沉淀为 Phase 5 文档的反例素材
   - [x] 验收标准:能给出一个可复现的通过率数字,并随 DSL/文档改进可对比 —— 首次基线 2026-07-27:`claude -p --model sonnet` 一次通过 **11/12(92%)**;唯一失败是 image 节点契约(schema 要求 `url`),指向 Phase 5 需补的 AI reference 文档
-- [ ] **Dogfood 一个真实小 App**
+- [x] **Dogfood 一个真实小 App**
   - 现状:例子只有 login/dashboard/showcase,IR 设计缺口只有做真实 App 才会暴露。
-  - [ ] 选一个真实场景的小 App(3–5 个页面,含网络请求、加载/错误态)
-  - [ ] 过程中记录 IR 表达不了的需求清单,反哺 P1 节点补齐和 Phase 5 组件目录选型
-  - [ ] 验收标准:App 在两端真机/模拟器可用,缺口清单进入 ROADMAP
+  - [x] 选一个真实场景的小 App(3–5 个页面,含网络请求、加载/错误态)—— Todo App(`examples/todo/`,4 页面 + 1 组件;网络维度因 IR 尚无异步语义未覆盖,已记入缺口)
+  - [x] 过程中记录 IR 表达不了的需求清单,反哺 P1 节点补齐和 Phase 5 组件目录选型 —— 见 `examples/todo/NOTES.md`,8 项缺口已并入下方 P1
+  - [x] 验收标准:App 在两端真机/模拟器可用,缺口清单进入 ROADMAP —— 2026-07-27 两端模拟器安装启动成功,截图确认渲染一致
 
 ## P1 — 能力补齐
+
+- [ ] **Dogfood 发现的 IR 表达缺口**(来源:`examples/todo/NOTES.md`,按疼痛程度排序)
+  - [ ] text 节点绑定 state(目前 state 无法渲染到 listRow/textField 之外的任何地方)
+  - [ ] 导航传参 + 屏幕入参声明(详情页无法知道点了哪一项)
+  - [ ] 声明式列表/状态变更原语(append/remove/update/toggle)
+  - [ ] 派生状态(count/filter 级别的 computed state)
+  - [ ] 声明式返回导航(`type: pop`)
+  - [ ] `steps` 动词校验(目前任意字符串都通过 validate)
 
 - [ ] **补齐真实 App 必需的 UI 节点**(现有约 10 种节点,第一周就会撞墙)
   - [ ] 控件:`toggle`、`picker`、`slider`、`checkbox`

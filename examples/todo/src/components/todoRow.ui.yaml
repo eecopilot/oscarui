@@ -1,0 +1,15 @@
+component: TodoRow
+
+props:
+  - name: title
+    type: string
+  - name: status
+    type: string
+  - name: onOpen
+    type: action
+
+body:
+  - type: listRow
+    titleBind: title
+    subtitleBind: status
+    action: onOpen
