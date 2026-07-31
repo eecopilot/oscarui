@@ -7,8 +7,8 @@ import {
   actionsByName,
   componentsByName,
   propBindingNames,
+  screenBindingNames,
   screenLayout,
-  stateBindingNames,
 } from './renderer/ir-utils.mjs';
 
 function screenAlignment(layout) {
@@ -42,7 +42,7 @@ function componentImports() {
   ];
 }
 
-export function emitScreenKotlin(ir, components = []) {
+export function emitScreenKotlin(ir, components = [], screens = []) {
   const name = ir.screen;
   const lines = componentImports();
 
@@ -53,8 +53,15 @@ export function emitScreenKotlin(ir, components = []) {
   for (const a of actions) lines.push(`    fun ${a.name}()`);
   lines.push('}', '');
 
+  // Params are read-only values from the navigation edge, so they sit in the
+  // composable signature next to the injected actions and navigator.
+  const signature = [
+    ...(ir.params ?? []).map(param => `${param.name}: ${KT_TYPE[param.type]}`),
+    `actions: ${name}Actions`,
+    'navigator: OscarNavigator',
+  ];
   lines.push('@Composable');
-  lines.push(`fun ${name}Screen(actions: ${name}Actions, navigator: OscarNavigator) {`);
+  lines.push(`fun ${name}Screen(${signature.join(', ')}) {`);
   for (const s of ir.state ?? []) {
     const def = emitStateDefault(s);
     if (s.type === 'list') {
@@ -68,12 +75,13 @@ export function emitScreenKotlin(ir, components = []) {
   const layout = screenLayout(ir);
   const actionsMap = actionsByName(actions);
   const componentsMap = componentsByName(components);
-  const bindings = stateBindingNames(ir);
+  const screensMap = new Map(screens.map(screen => [screen.screen, screen]));
+  const bindings = screenBindingNames(ir);
   const rootModifiers = ['Modifier', '.fillMaxSize()', '.background(Theme.Colors.background)'];
   if (layout.safeArea) rootModifiers.push('.safeDrawingPadding()');
 
   const body = [];
-  for (const node of ir.body) body.push(...emitNode(node, { isRootContent: ir.body.length === 1, layout, actions: actionsMap, components: componentsMap, bindings }));
+  for (const node of ir.body) body.push(...emitNode(node, { isRootContent: ir.body.length === 1, layout, actions: actionsMap, components: componentsMap, screens: screensMap, bindings }));
   const wrapped = ir.body.length > 1
     ? ['Column(modifier = Modifier.fillMaxWidth()) {', ...indent(body, 1), '}']
     : body;

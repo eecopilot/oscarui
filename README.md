@@ -261,6 +261,28 @@ actions:
 
 IR should reference token names, such as `spacing: normal` and `contentWidth: compact`. Avoid raw numeric values in screen IR.
 
+A screen that needs to know what was tapped declares `params`, and every `push` edge that opens it supplies exactly those values:
+
+```yaml
+# src/screens/todoDetail.ui.yaml
+screen: TodoDetail
+params:
+  - name: todoTitle
+    type: string
+
+# src/screens/todos.ui.yaml
+actions:
+  - name: openTodo
+    steps: [navigate]
+    navigation:
+      type: push
+      screen: TodoDetail
+      params:
+        todoTitle: item.title
+```
+
+Params are read-only scalars: readable through `bind`, text interpolation, and `visibleWhen`, but never a `textField` target. A value is a literal unless it names something in scope — `item.field` for the list row that triggered the action, or a state/param name on the screen that owns it. See [docs/examples.md](docs/examples.md#passing-values-to-the-screen-you-push).
+
 ## Component References
 
 Reusable components live in `src/components/*.ui.yaml`. Screens can reference them with `use`, and can combine that reference with a simple `for` loop or `if` condition:

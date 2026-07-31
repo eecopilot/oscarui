@@ -24,11 +24,15 @@ state:
           type: string
         - name: platform
           type: string
+        - name: order
+          type: int
     default:
       - name: Login screen
         platform: SwiftUI / Compose
+        order: 1
       - name: Phase 2 shell
         platform: Navigation + lists
+        order: 2
 
 body:
   - type: column
@@ -68,10 +72,26 @@ body:
         onSelect: selectProject
 
 actions:
+  # Params from outside a list: two state references and two literals.
   - name: openShowcase
     steps: [navigate]
     navigation:
       type: push
       screen: Showcase
+      params:
+        projectName: release
+        platform: All platforms
+        rank: screenCount
+        highlighted: true
+  # Params from inside a list itemTemplate: the tapped row decides the values.
+  # `platform` carries a slash, which has to survive Android route encoding.
   - name: selectProject
     steps: [select]
+    navigation:
+      type: push
+      screen: Showcase
+      params:
+        projectName: item.name
+        platform: item.platform
+        rank: item.order
+        highlighted: false

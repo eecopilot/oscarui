@@ -11,14 +11,15 @@ struct DashboardView: View {
         let id: Int
         let name: String
         let platform: String
+        let order: Int
     }
 
     @State private var isEmpty: Bool = false
     @State private var release: String = "Phase 4"
     @State private var screenCount: Int = 2
     @State private var projects: [ProjectsItem] = [
-        ProjectsItem(id: 0, name: "Login screen", platform: "SwiftUI / Compose"),
-        ProjectsItem(id: 1, name: "Phase 2 shell", platform: "Navigation + lists")
+        ProjectsItem(id: 0, name: "Login screen", platform: "SwiftUI / Compose", order: 1),
+        ProjectsItem(id: 1, name: "Phase 2 shell", platform: "Navigation + lists", order: 2)
     ]
     let actions: DashboardActions
     @ObservedObject var router: OscarRouter
@@ -45,7 +46,7 @@ struct DashboardView: View {
                     }
                     Button {
                         actions.openShowcase()
-                        router.push(.showcase)
+                        router.push(.showcase(projectName: release, platform: "All platforms", rank: screenCount, highlighted: true))
                     } label: {
                         Text("Open renderer showcase")
                             .font(Theme.Typography.body)
@@ -62,7 +63,7 @@ struct DashboardView: View {
                             ProjectCardView(
                                 title: item.name,
                                 subtitle: item.platform,
-                                onSelect: { actions.selectProject() }
+                                onSelect: { actions.selectProject(); router.push(.showcase(projectName: item.name, platform: item.platform, rank: item.order, highlighted: false)) }
                             )
                             if item.id != projects.last?.id {
                                 Divider()

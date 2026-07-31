@@ -34,6 +34,19 @@
         }
       }
     },
+    "params": {
+      "type": "array",
+      "description": "Screen 入参，由 push 导航边传入，语义等同只读 prop（不能被 textField 绑定，也不能被 action 修改）",
+      "items": {
+        "type": "object",
+        "required": ["name", "type"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string", "pattern": "^[a-z][A-Za-z0-9]*$" },
+          "type": { "$ref": "#/$defs/scalarType" }
+        }
+      }
+    },
     "layout": {
       "type": "object",
       "additionalProperties": false,
@@ -131,7 +144,8 @@
           "additionalProperties": false,
           "properties": {
             "type": { "const": "push" },
-            "screen": { "type": "string", "pattern": "^[A-Z][A-Za-z0-9]*$" }
+            "screen": { "type": "string", "pattern": "^[A-Z][A-Za-z0-9]*$" },
+            "params": { "$ref": "#/$defs/navigationParams" }
           }
         },
         {
@@ -143,6 +157,19 @@
           }
         }
       ]
+    },
+    "navigationParams": {
+      "type": "object",
+      "description": "键必须与目标 screen 声明的 params 精确对应；值是字面量、当前屏幕的 state 名，或 item.field（要求该 action 只从 list itemTemplate 里触发）",
+      "propertyNames": { "pattern": "^[a-z][A-Za-z0-9]*$" },
+      "additionalProperties": {
+        "anyOf": [
+          { "$ref": "#/$defs/propValue" },
+          { "type": "string" },
+          { "type": "boolean" },
+          { "type": "number" }
+        ]
+      }
     },
     "condition": {
       "type": "object",

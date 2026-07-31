@@ -6,19 +6,20 @@ layout:
   contentPosition: top
   contentWidth: compact
 
-state:
-  # 标题/备注/状态用 string state 绑定,证明 text 能渲染 state。
-  # default 仍是写死的示例数据,因为导航还不能传参,详情页无从得知点了哪一项
-  # (IMPROVEMENTS.md P1「导航传参 + 屏幕入参声明」)。
+# 入参:由 Todos 的 openTodo 边传入,值取自被点中的那一行。
+# 只读——textField 绑不上,action 也改不了。
+params:
   - name: todoTitle
     type: string
-    default: Buy oat milk
+  - name: todoStatus
+    type: string
+
+state:
+  # 备注仍然写死:todos 列表项只声明了 title/status 两个字段,能传过来的
+  # 也就只有这两个。
   - name: todoNote
     type: string
     default: The barista kind, not the watery one.
-  - name: todoStatus
-    type: string
-    default: open
   - name: showDone
     type: bool
     default: false
@@ -36,7 +37,7 @@ body:
         role: body
         bind: todoNote
         color: textSecondary
-      # 字面量 + state 混排,靠文本插值一个节点搞定。
+      # 字面量 + 入参混排,靠文本插值一个节点搞定。
       - type: text
         role: caption
         value: "Status: {todoStatus}"
@@ -63,13 +64,16 @@ body:
 actions:
   - name: markDone
     steps: [save]
+  # 入参可以继续往下传:todoTitle 在这里是本屏的 param,不是 state。
   - name: editTodo
     steps: [navigate]
     navigation:
       type: push
       screen: EditTodo
+      params:
+        originalTitle: todoTitle
+  # 声明式返回,而不是再 push 一层 Todos 把栈越叠越深。
   - name: backToList
     steps: [navigate]
     navigation:
-      type: push
-      screen: Todos
+      type: pop

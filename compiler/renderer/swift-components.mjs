@@ -18,7 +18,7 @@ export function emitComponentNode(node, ctx) {
     if (prop?.type === 'action') {
       if (ctx.actionProps?.has(value)) return `${name}: ${value}`;
       const action = ctx.actions.get(value);
-      return `${name}: { ${actionLines(action).join('; ')} }`;
+      return `${name}: { ${actionLines(action, ctx).join('; ')} }`;
     }
     return `${name}: ${propLiteral(value, prop?.type ?? 'string', ctx)}`;
   });

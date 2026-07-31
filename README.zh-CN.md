@@ -261,6 +261,28 @@ actions:
 
 IR 里应引用 token 名，比如 `spacing: normal`、`contentWidth: compact`，不要写裸数值。
 
+需要知道"点了哪一项"的屏幕用 `params` 声明入参，每条 push 边都必须精确传齐：
+
+```yaml
+# src/screens/todoDetail.ui.yaml
+screen: TodoDetail
+params:
+  - name: todoTitle
+    type: string
+
+# src/screens/todos.ui.yaml
+actions:
+  - name: openTodo
+    steps: [navigate]
+    navigation:
+      type: push
+      screen: TodoDetail
+      params:
+        todoTitle: item.title
+```
+
+入参是只读标量：可以被 `bind`、文本插值和 `visibleWhen` 读取，但不能作为 `textField` 的绑定目标。取值规则与组件 prop 一致——除非它命中作用域里的名字（列表行的 `item.field`、或所在屏幕的 state/param 名），否则按字面量处理。详见 [docs/examples.md](docs/examples.md#passing-values-to-the-screen-you-push)。
+
 ## 组件引用
 
 可复用组件放在 `src/components/*.ui.yaml`。页面可以用 `use` 引用组件，也可以和简单的 `for` 循环、`if` 条件组合：

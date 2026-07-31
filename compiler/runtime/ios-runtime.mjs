@@ -36,15 +36,17 @@ struct ${appName}: App {
                 NavigationStack(path: $router.path) {
                     RuntimeScreenView(
                         screenName: store.bundle.entryScreen,
+                        params: [:],
                         bundle: store.bundle,
                         router: router,
                         actions: actions
                     )
                     .id(store.bundle.contentHash)
                     .toolbar(.hidden, for: .navigationBar)
-                    .navigationDestination(for: String.self) { screen in
+                    .navigationDestination(for: RuntimeDestination.self) { destination in
                         RuntimeScreenView(
-                            screenName: screen,
+                            screenName: destination.screen,
+                            params: destination.params,
                             bundle: store.bundle,
                             router: router,
                             actions: actions
@@ -204,10 +206,18 @@ struct RuntimeBundleLoader {
     }
 }
 
+// A pushed screen plus the params the navigation edge resolved for it. Carrying
+// the values on the stack entry means pushing one screen twice with different
+// params behaves correctly.
+struct RuntimeDestination: Hashable {
+    let screen: String
+    let params: [String: RuntimeScalar]
+}
+
 @MainActor
 final class RuntimeRouter: ObservableObject {
-    @Published var path: [String] = []
-    func push(_ screen: String, animated: Bool) { update(animated: animated) { path.append(screen) } }
+    @Published var path: [RuntimeDestination] = []
+    func push(_ destination: RuntimeDestination, animated: Bool) { update(animated: animated) { path.append(destination) } }
     func pop(animated: Bool) { update(animated: animated) { if !path.isEmpty { path.removeLast() } } }
 
     private func update(animated: Bool, _ change: () -> Void) {
@@ -221,7 +231,7 @@ final class RuntimeRouter: ObservableObject {
     }
 }
 
-enum RuntimeScalar: Equatable {
+enum RuntimeScalar: Hashable {
     case string(String), bool(Bool), int(Int), double(Double)
 
     init(_ value: Any?) {
@@ -256,7 +266,7 @@ final class RuntimeScreenState: ObservableObject {
     @Published var values: [String: RuntimeScalar]
     let lists: [String: [[String: RuntimeScalar]]]
 
-    init(screen: RuntimeJSON) {
+    init(screen: RuntimeJSON, params: [String: RuntimeScalar]) {
         var scalarValues: [String: RuntimeScalar] = [:]
         var listValues: [String: [[String: RuntimeScalar]]] = [:]
         for state in screen["state"] as? [RuntimeJSON] ?? [] {
@@ -269,6 +279,10 @@ final class RuntimeScreenState: ObservableObject {
                 scalarValues[name] = RuntimeScalar(state["default"])
             }
         }
+        // Params read exactly like state, and validation guarantees no param
+        // shadows a state name, so seeding them here makes every binding, text
+        // template, and condition resolve without a second lookup path.
+        for (name, value) in params { scalarValues[name] = value }
         values = scalarValues
         lists = listValues
     }
@@ -294,12 +308,12 @@ struct RuntimeScreenView: View {
     let actions: RuntimeNativeActions
     @StateObject private var state: RuntimeScreenState
 
-    init(screenName: String, bundle: RuntimeBundle, router: RuntimeRouter, actions: RuntimeNativeActions) {
+    init(screenName: String, params: [String: RuntimeScalar], bundle: RuntimeBundle, router: RuntimeRouter, actions: RuntimeNativeActions) {
         self.screenName = screenName
         self.bundle = bundle
         self.router = router
         self.actions = actions
-        _state = StateObject(wrappedValue: RuntimeScreenState(screen: bundle.screen(screenName) ?? [:]))
+        _state = StateObject(wrappedValue: RuntimeScreenState(screen: bundle.screen(screenName) ?? [:], params: params))
     }
 
     var body: some View {
@@ -386,6 +400,16 @@ struct RuntimeNodeView: View {
         return context.props[binding] ?? state.values[binding] ?? .string("")
     }
 
+    // Mirrors navigationParamValue in compiler/renderer/ir-utils.mjs: a value is
+    // a literal unless it names something in scope.
+    private func navigationParam(_ value: Any?) -> RuntimeScalar {
+        if let name = value as? String {
+            if name.hasPrefix("item.") { return context.item[String(name.dropFirst(5))] ?? .string("") }
+            if let found = context.props[name] ?? state.values[name] { return found }
+        }
+        return RuntimeScalar(value)
+    }
+
     private func perform(_ requested: String) {
         var action = requested
         var seen = Set<String>()
@@ -396,7 +420,11 @@ struct RuntimeNodeView: View {
         guard let declaration = (screen["actions"] as? [RuntimeJSON] ?? []).first(where: { $0["name"] as? String == action }),
               let navigation = declaration["navigation"] as? RuntimeJSON,
               let kind = navigation["type"] as? String else { return }
-        if kind == "push", let target = navigation["screen"] as? String { router.push(target, animated: bundle.navigationAnimationsEnabled) }
+        if kind == "push", let target = navigation["screen"] as? String {
+            var params: [String: RuntimeScalar] = [:]
+            for (name, value) in navigation["params"] as? RuntimeJSON ?? [:] { params[name] = navigationParam(value) }
+            router.push(RuntimeDestination(screen: target, params: params), animated: bundle.navigationAnimationsEnabled)
+        }
         if kind == "pop" { router.pop(animated: bundle.navigationAnimationsEnabled) }
     }
 

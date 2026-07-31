@@ -23,7 +23,8 @@ import coil.compose.AsyncImage
 data class ProjectsItem(
     val id: Int,
     val name: String,
-    val platform: String
+    val platform: String,
+    val order: Int
 )
 
 interface DashboardActions {
@@ -37,8 +38,8 @@ fun DashboardScreen(actions: DashboardActions, navigator: OscarNavigator) {
     var release by remember { mutableStateOf("Phase 4") }
     var screenCount by remember { mutableStateOf<Int>(2) }
     val projects = remember { listOf(
-        ProjectsItem(id = 0, name = "Login screen", platform = "SwiftUI / Compose"),
-        ProjectsItem(id = 1, name = "Phase 2 shell", platform = "Navigation + lists")
+        ProjectsItem(id = 0, name = "Login screen", platform = "SwiftUI / Compose", order = 1),
+        ProjectsItem(id = 1, name = "Phase 2 shell", platform = "Navigation + lists", order = 2)
     ) }
 
     Box(
@@ -73,7 +74,7 @@ fun DashboardScreen(actions: DashboardActions, navigator: OscarNavigator) {
                 )
             }
             OutlinedButton(
-                onClick = { actions.openShowcase(); navigator.navigate("Showcase") },
+                onClick = { actions.openShowcase(); navigator.navigate("Showcase", mapOf("projectName" to release, "platform" to "All platforms", "rank" to screenCount, "highlighted" to true)) },
                 modifier = Modifier.height(Theme.Size.controlHeight).widthIn(min = Theme.Size.buttonMinWidth),
                 contentPadding = PaddingValues(horizontal = Theme.Spacing.normal),
                 shape = RoundedCornerShape(Theme.Radius.large),
@@ -93,7 +94,7 @@ fun DashboardScreen(actions: DashboardActions, navigator: OscarNavigator) {
                     ProjectCard(
                         title = item.name,
                         subtitle = item.platform,
-                        onSelect = { actions.selectProject() }
+                        onSelect = { actions.selectProject(); navigator.navigate("Showcase", mapOf("projectName" to item.name, "platform" to item.platform, "rank" to item.order, "highlighted" to false)) }
                     )
                     if (index < projects.lastIndex) {
                         HorizontalDivider(

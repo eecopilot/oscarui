@@ -32,6 +32,10 @@ actions:
     navigation:
       type: push
       screen: Dashboard
+  - name: goBack
+    steps: [navigate]
+    navigation:
+      type: pop
 ```
 
 Configure platform transitions in `src/app.config.yaml`:
@@ -40,6 +44,62 @@ Configure platform transitions in `src/app.config.yaml`:
 navigation:
   animation: none # none | platform
 ```
+
+## Passing values to the screen you push
+
+A screen declares what it needs; every `push` edge that opens it must supply
+exactly that. Params are read-only scalars — readable through `bind`, text
+interpolation, and `visibleWhen`, but never a `textField` target.
+
+```yaml
+# src/screens/todoDetail.ui.yaml
+screen: TodoDetail
+params:
+  - name: todoTitle
+    type: string
+  - name: todoStatus
+    type: string
+
+body:
+  - type: text
+    role: title
+    bind: todoTitle
+  - type: text
+    value: "Status: {todoStatus}"
+```
+
+Each value is a literal unless it names something in scope — the same rule
+component props follow:
+
+```yaml
+# src/screens/todos.ui.yaml
+actions:
+  # `item.field` reads the row that triggered the action, so this action must
+  # only be reachable from inside a list itemTemplate.
+  - name: openTodo
+    steps: [navigate]
+    navigation:
+      type: push
+      screen: TodoDetail
+      params:
+        todoTitle: item.title # list item field
+        todoStatus: item.status
+  - name: openArchive
+    steps: [navigate]
+    navigation:
+      type: push
+      screen: TodoDetail
+      params:
+        todoTitle: archivedTitle # a state name in scope resolves to its value
+        todoStatus: archived # anything else is a literal
+```
+
+A screen's own params are in scope too, so a value can be forwarded further down
+the stack. The entry screen cannot declare params, because no edge reaches it.
+
+Two limits worth knowing: params cannot seed mutable state (a `textField` still
+needs its own `state`), and Compile Mode passes them through the native back
+stack, so they survive `pop` but not a process restart.
 
 ## Lists and item binding
 

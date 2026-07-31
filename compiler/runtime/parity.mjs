@@ -10,6 +10,7 @@ function featureCoverage(screens, components) {
   const nodes = new Set();
   let visibleWhen = false;
   let navigation = false;
+  let navigationParams = false;
   let listBinding = false;
   function walk(node) {
     nodes.add(node.type);
@@ -19,8 +20,11 @@ function featureCoverage(screens, components) {
     for (const child of node.itemTemplate ?? []) walk(child);
   }
   for (const { ir } of [...screens, ...components]) for (const node of ir.body ?? []) walk(node);
-  for (const { ir } of screens) if ((ir.actions ?? []).some(action => action.navigation)) navigation = true;
-  return { nodes: [...nodes].sort(), visibleWhen, navigation, listBinding };
+  for (const { ir } of screens) {
+    if ((ir.actions ?? []).some(action => action.navigation)) navigation = true;
+    if ((ir.actions ?? []).some(action => action.navigation?.params)) navigationParams = true;
+  }
+  return { nodes: [...nodes].sort(), visibleWhen, navigation, navigationParams, listBinding };
 }
 
 export function runtimeParityReport(root, project) {
@@ -44,6 +48,7 @@ export function runtimeParityReport(root, project) {
     `- Covered node types: ${coverage.nodes.join(', ') || 'none'}`,
     `- Conditional rendering covered: ${coverage.visibleWhen ? 'yes' : 'no'}`,
     `- Navigation covered: ${coverage.navigation ? 'yes' : 'no'}`,
+    `- Navigation params covered: ${coverage.navigationParams ? 'yes' : 'no'}`,
     `- List binding covered: ${coverage.listBinding ? 'yes' : 'no'}`, '',
     '## Known acceptable visual differences', '',
   ];

@@ -73,7 +73,7 @@ export function prepareAndroidHost(root, screens, config = {}, options = {}) {
     fs.mkdirSync(assetDir, { recursive: true });
     fs.copyFileSync(path.join(root, 'generated/runtime/oscarui.runtime.json'), path.join(assetDir, 'oscarui.runtime.json'));
   } else {
-    writeFile(path.join(packageDir, 'MainActivity.kt'), emitMainActivity(entryScreen.screen, screens.map(({ ir }) => ir.screen), config));
+    writeFile(path.join(packageDir, 'MainActivity.kt'), emitMainActivity(entryScreen.screen, screens.map(({ ir }) => ir), config));
   }
 
   return {

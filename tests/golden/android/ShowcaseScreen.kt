@@ -24,7 +24,7 @@ interface ShowcaseActions {
 }
 
 @Composable
-fun ShowcaseScreen(actions: ShowcaseActions, navigator: OscarNavigator) {
+fun ShowcaseScreen(projectName: String, platform: String, rank: Int, highlighted: Boolean, actions: ShowcaseActions, navigator: OscarNavigator) {
     var showImage by remember { mutableStateOf<Boolean>(true) }
 
     Box(
@@ -50,6 +50,23 @@ fun ShowcaseScreen(actions: ShowcaseActions, navigator: OscarNavigator) {
                     text = "Kotlin",
                     style = Theme.Typography.heading,
                     color = Theme.Colors.textPrimary
+                )
+            }
+            Text(
+                text = projectName.toString(),
+                style = Theme.Typography.body,
+                color = Theme.Colors.textPrimary
+            )
+            Text(
+                text = "${platform} — #${rank}",
+                style = Theme.Typography.caption,
+                color = Theme.Colors.textSecondary
+            )
+            if (highlighted == false) {
+                Text(
+                    text = "Opened from the project list",
+                    style = Theme.Typography.caption,
+                    color = Theme.Colors.primary
                 )
             }
             if (showImage == true) {

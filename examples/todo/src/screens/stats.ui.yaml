@@ -50,14 +50,22 @@ body:
         visibleWhen:
           state: isRefreshing
           equals: true
+      # notEquals 分支:与上一条互补,证明条件不止 equals 一种。
+      - type: text
+        role: caption
+        value: Up to date
+        color: textSecondary
+        visibleWhen:
+          state: isRefreshing
+          notEquals: true
       - type: button
         role: ghost
         label: Back to todos
         action: backToTodos
 
 actions:
+  # 声明式返回:Stats 是从 Todos push 进来的,pop 回到列表而不是再 push 一层。
   - name: backToTodos
     steps: [navigate]
     navigation:
-      type: push
-      screen: Todos
+      type: pop

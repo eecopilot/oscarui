@@ -30,10 +30,15 @@
   - [x] ~~text 节点绑定 state~~ —— **2026-07-30 复核:此缺口不成立,原记录有误。** `text: {bind: stateName}` 自 Phase 2(`18f9df0`)起就已端到端可用:schema `textBinding`、`compiler/validation/nodes.mjs` 校验必须指向标量 state/prop、两端渲染器分别产出 `Text(String(x))` 与 `x.toString()`(string/int/bool 均已实测 validate + build 通过)。真实缺口是下一条的文本插值,已在 `examples/todo/NOTES.md` 更正。
   - [x] text 文本插值(literal 与 state 混排,如 `Status: {status}`)—— **2026-07-30 完成。** `value` 支持 `{name}` / `{item.field}` 占位符,`{{`/`}}` 为字面花括号。参考实现 `compiler/renderer/interpolation.mjs`,编译模式两端产出 `"\(x)"` / `"${x}"`,Runtime Mode 的两个原生解释器各自实现同一套语义(契约由 `npm run interpolation:test` 锁住)。占位符按 `bind` 同规则校验(必须是已声明的标量 state/prop),花括号不配对、空 `{}`、引用非标量一律 validate 报错。同时覆盖 `listRow` 的 `title`/`subtitle`;`button.label` 与 `textField.placeholder` 暂仍为纯字面量。
     - 验证:两端 Compile + Runtime 四个宿主全部真实编译通过;Android 上 Compile 与 Runtime 截图**逐字节相同**(SHA-256 一致),iOS 差异 0.176% 仅来自状态栏时钟。
-  - [ ] 导航传参 + 屏幕入参声明(详情页无法知道点了哪一项)
+  - [x] 导航传参 + 屏幕入参声明(详情页无法知道点了哪一项)—— **2026-07-31 完成。** 屏幕用 `params` 声明只读标量入参,`push` 边用 `navigation.params` 传值。取值规则与组件 prop 完全一致(命中作用域里的名字就是引用,否则是字面量),所以只有一套规则要学:`item.field` 读触发该 action 的列表行,裸标识符读所在屏幕的 state/param——因此入参可以逐层转发。参考实现 `compiler/validation/params.mjs` + `navigationParamValue()`(`compiler/renderer/ir-utils.mjs`),两个原生解释器各自复刻同一套取值语义。
+    - 校验(`npm run navparams:test` 锁住 11 条):漏传/多传/类型不符(字面量、state 引用、item 字段三种都查)、`item.` 用在非列表触发的 action 上、入参与 state 重名、入口屏声明入参、组件声明入参、`textField` 写只读入参——全部 validate 报错。
+    - 传输:iOS 把入参做成 `OscarRoute` 的关联值;Android 编码进路由(Base64url JSON)。两端都随栈帧走,所以同一屏幕用不同入参 push 两次不会串,`pop` 回来入参还在。
+    - 验证:两端 × Compile/Runtime 四个宿主全部真实编译通过;Android 两种模式实测点第二行(而非第一行,以排除"沿用旧写死默认值"的假阳性)后详情页显示 `Ship phase 4 hardening` / `Status: done`,转发到 EditTodo 显示 `Editing: Ship phase 4 hardening`,`pop` 回详情页入参保持不变。iOS Compile Mode 实测详情页渲染出入参值(该屏已无任何 state 默认值,值只可能来自路由)。
+    - 已知边界:入参喂不进可变 state(`textField` 仍需自带 state),且只随栈驻留内存,进程被杀后不恢复。两条都记在 `examples/todo/NOTES.md`。
   - [ ] 声明式列表/状态变更原语(append/remove/update/toggle)
   - [ ] 派生状态(count/filter 级别的 computed state)
-  - [ ] 声明式返回导航(`type: pop`)
+  - [x] ~~声明式返回导航(`type: pop`)~~ —— **2026-07-31 复核:此缺口不成立,原记录有误(与 text 绑定那条同类)。** `navigation: {type: pop}` 自 Phase 2(`18f9df0`)起就已端到端可用:schema 的 navigation `oneOf` 第二分支、两端渲染器(`router.pop()` / `navigator.pop()`)、两个原生解释器都在。dogfood 当时没查 schema 就记成了缺口。已把 todo 例子里所有"返回"改成 `pop`(TodoDetail 的 Back to list、EditTodo 的 Save/Discard、Stats 的 Back to todos),Android 实测 pop 回到详情页且入参仍在。
+  - [ ] 入参无法给可变 state 播种(来源:做完传参后新发现)。入参只读,`textField` 绑不上,所以"把当前标题预填进编辑框"仍不可表达;需要 state 的 default 支持表达式而不只是字面量。
   - [ ] `steps` 动词校验(目前任意字符串都通过 validate)
   - [x] **顺带修掉的既存 bug:Kotlin 字符串字面量未转义 `$`**(2026-07-30 实测发现)。`value: "Total $showImage items"` 在 Android 上被 Kotlin 当成字符串模板,静默渲染成 "Total true items"(`$showImage` 解析到了生成的同名变量),iOS 则原样显示 `$showImage`——两端静默不一致且不报错、能编译通过。已新增 `escKotlin()` 并应用到全部由 IR 内容生成的 Kotlin 字面量(text、listRow 标题/副标题、button label、textField placeholder、image url、string state 默认值)。
 
@@ -41,7 +46,8 @@
   - [ ] 控件:`toggle`、`picker`、`slider`、`checkbox`
   - [ ] 导航:Tab 导航、modal/sheet、alert/confirm 对话框
   - [ ] 状态:加载态、错误态、下拉刷新
-  - [ ] 逻辑:`visibleWhen` 支持 `equals` 以外的条件(如 notEquals/isEmpty/组合条件)
+  - [x] ~~逻辑:`visibleWhen` 支持 `equals` 以外的条件(如 notEquals/isEmpty/组合条件)~~ —— **2026-07-31 复核:`notEquals` 已经有了**,同样自 Phase 2(`18f9df0`)起就在 schema、两端渲染器和两个解释器里(`condition` 的 `equals`/`notEquals` 互斥)。Stats 页现在同时用了两个分支作为活证据。仍然缺的是 `isEmpty` 和组合条件(and/or),已拆成下面一条。
+  - [ ] 逻辑:`visibleWhen` 的 `isEmpty` 与组合条件(and/or)
 - [ ] **dark mode / 无障碍 / 国际化进 ROADMAP**
   - 现状:三者在 ROADMAP 中一次都未出现,但与"原生品质"、"production"定位直接冲突。
   - [ ] token 系统支持明暗双色板,两端映射到系统 dark mode

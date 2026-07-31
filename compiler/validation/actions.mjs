@@ -22,11 +22,11 @@ export function nativeActionProblems(ir, nativeDir) {
   return problems;
 }
 
-export function actionNavigationProblems(ir, screenNames) {
+export function actionNavigationProblems(ir, screensByName) {
   const problems = [];
   for (const action of ir.actions ?? []) {
     if (!action.navigation) continue;
-    if (action.navigation.type === 'push' && !screenNames.has(action.navigation.screen)) {
+    if (action.navigation.type === 'push' && !screensByName.has(action.navigation.screen)) {
       problems.push(`action "${action.name}" navigates to unknown screen "${action.navigation.screen}"`);
     }
   }

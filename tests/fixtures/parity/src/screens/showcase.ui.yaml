@@ -6,6 +6,19 @@ layout:
   contentPosition: center
   contentWidth: fill
 
+# Params arrive from whichever navigation edge opened this screen. They read
+# like read-only props: bindable, interpolatable, usable in visibleWhen, but
+# never a textField target.
+params:
+  - name: projectName
+    type: string
+  - name: platform
+    type: string
+  - name: rank
+    type: int
+  - name: highlighted
+    type: bool
+
 state:
   - name: showImage
     type: bool
@@ -28,6 +41,20 @@ body:
           - type: text
             role: heading
             value: Kotlin
+      - type: text
+        role: body
+        bind: projectName
+      - type: text
+        role: caption
+        value: "{platform} — #{rank}"
+        color: textSecondary
+      - type: text
+        role: caption
+        value: Opened from the project list
+        color: primary
+        visibleWhen:
+          state: highlighted
+          equals: false
       - type: image
         url: https://example.com/oscarui.png
         height: 180

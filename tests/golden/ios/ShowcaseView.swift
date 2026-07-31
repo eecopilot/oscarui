@@ -5,6 +5,10 @@ protocol ShowcaseActions {
 }
 
 struct ShowcaseView: View {
+    let projectName: String
+    let platform: String
+    let rank: Int
+    let highlighted: Bool
     @State private var showImage: Bool = true
     let actions: ShowcaseActions
     @ObservedObject var router: OscarRouter
@@ -23,6 +27,17 @@ struct ShowcaseView: View {
                         Text("Kotlin")
                             .font(Theme.Typography.heading)
                             .foregroundStyle(Theme.Colors.textPrimary)
+                    }
+                    Text(String(projectName))
+                        .font(Theme.Typography.body)
+                        .foregroundStyle(Theme.Colors.textPrimary)
+                    Text("\(platform) — #\(rank)")
+                        .font(Theme.Typography.caption)
+                        .foregroundStyle(Theme.Colors.textSecondary)
+                    if highlighted == false {
+                        Text("Opened from the project list")
+                            .font(Theme.Typography.caption)
+                            .foregroundStyle(Theme.Colors.primary)
                     }
                     if showImage == true {
                         AsyncImage(url: URL(string: "https://example.com/oscarui.png")) { image in

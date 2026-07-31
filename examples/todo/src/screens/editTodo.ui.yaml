@@ -6,7 +6,14 @@ layout:
   contentPosition: top
   contentWidth: compact
 
+# TodoDetail 把自己的 todoTitle 入参继续传了下来。
+params:
+  - name: originalTitle
+    type: string
+
 state:
+  # 入参只读,喂不进可编辑的 textField,所以 editTitle 仍是带 default 的 state
+  # (缺口:params 无法给可变 state 播种)。
   - name: editTitle
     type: string
     default: Buy oat milk
@@ -24,7 +31,7 @@ body:
         value: Edit Todo
       - type: text
         role: caption
-        value: Changes apply to the selected todo
+        value: "Editing: {originalTitle}"
         color: textSecondary
       - type: textField
         bind: editTitle
@@ -45,10 +52,8 @@ actions:
   - name: saveTodo
     steps: [validate, save, navigate]
     navigation:
-      type: push
-      screen: Todos
+      type: pop
   - name: discardChanges
     steps: [navigate]
     navigation:
-      type: push
-      screen: Todos
+      type: pop

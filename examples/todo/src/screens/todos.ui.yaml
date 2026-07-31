@@ -70,11 +70,16 @@ body:
 actions:
   - name: addTodo
     steps: [validate, save]
+  # 被点中的那一行决定详情页看到什么:item.field 只在 list itemTemplate 里成立,
+  # 而 openTodo 正是从 TodoRow 里触发的。
   - name: openTodo
     steps: [navigate]
     navigation:
       type: push
       screen: TodoDetail
+      params:
+        todoTitle: item.title
+        todoStatus: item.status
   - name: showStats
     steps: [navigate]
     navigation:

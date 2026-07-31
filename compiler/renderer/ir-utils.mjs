@@ -24,6 +24,18 @@ export function isLocalIdentifier(value) {
   return typeof value === 'string' && /^[a-z][A-Za-z0-9]*$/.test(value);
 }
 
+// A navigation param value is a literal unless it names something in scope:
+// `item.field` inside the list itemTemplate the action fires from, or a declared
+// scalar binding on the screen that owns the action. This is the same rule
+// component prop values already follow (`propLiteral` in *-components.mjs), so
+// authors learn one disambiguation instead of two. The Swift and Kotlin
+// interpreters in compiler/runtime/*.mjs reimplement it for Runtime Mode.
+export function navigationParamValue(value, bindings) {
+  if (isItemBinding(value)) return { kind: 'item', field: itemBindingField(value) };
+  if (isLocalIdentifier(value) && bindings?.has(value)) return { kind: 'binding', name: value };
+  return { kind: 'literal', value };
+}
+
 export function emitsGroupedRow(node, componentsByName) {
   if (node.type === 'listRow') return true;
   if (node.type !== 'component') return false;
@@ -45,6 +57,12 @@ export function stateBindingNames(ir) {
 
 export function propBindingNames(ir) {
   return new Set((ir.props ?? []).map(prop => prop.name));
+}
+
+// Params read exactly like props once the screen is on screen, so everything
+// that resolves a name against "what this screen has in scope" must see both.
+export function screenBindingNames(ir) {
+  return new Set([...stateBindingNames(ir), ...(ir.params ?? []).map(param => param.name)]);
 }
 
 export function actionPropNames(ir) {
