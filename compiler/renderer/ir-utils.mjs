@@ -55,6 +55,12 @@ export function stateBindingNames(ir) {
   return new Set((ir.state ?? []).map(state => state.name));
 }
 
+// Mutations need the whole declaration, not just the name: `append` builds a
+// row from the list's declared fields and `set` needs the target's type.
+export function stateDeclarations(ir) {
+  return new Map((ir.state ?? []).map(state => [state.name, state]));
+}
+
 export function propBindingNames(ir) {
   return new Set((ir.props ?? []).map(prop => prop.name));
 }

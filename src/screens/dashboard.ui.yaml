@@ -16,6 +16,19 @@ state:
   - name: screenCount
     type: int
     default: 2
+  - name: draftName
+    type: string
+  - name: queue
+    type: list
+    item:
+      fields:
+        - name: label
+          type: string
+        - name: done
+          type: bool
+    default:
+      - label: Wire the runtime interpreters
+        done: false
   - name: projects
     type: list
     item:
@@ -56,6 +69,43 @@ body:
         visibleWhen:
           state: isEmpty
           equals: true
+      # Declarative state mutations. The two outside the list append a row and
+      # clear the field that built it; the two inside it rewrite the row they
+      # fired from.
+      - type: textField
+        bind: draftName
+        placeholder: Queue an item
+      - type: row
+        spacing: tight
+        align: center
+        children:
+          - type: button
+            role: ghost
+            label: Queue it
+            action: addToQueue
+          - type: button
+            role: ghost
+            label: Toggle notice
+            action: toggleNotice
+      - type: list
+        bind: queue
+        itemTemplate:
+          - type: row
+            spacing: tight
+            align: center
+            children:
+              - type: text
+                role: body
+                bind: item.label
+              - type: spacer
+              - type: button
+                role: ghost
+                label: Done
+                action: finishQueued
+              - type: button
+                role: ghost
+                label: Drop
+                action: dropQueued
       - use: component
         path: ../components/projectCard.ui.yaml
         for: project in projects
@@ -64,5 +114,29 @@ body:
         onSelect: selectProject
 
 actions:
+  - name: addToQueue
+    mutations:
+      - type: append
+        list: queue
+        values:
+          label: draftName
+          done: false
+      - type: set
+        state: draftName
+        value: ""
+  - name: toggleNotice
+    mutations:
+      - type: toggle
+        state: isEmpty
+  - name: finishQueued
+    mutations:
+      - type: update
+        list: queue
+        values:
+          done: true
+  - name: dropQueued
+    mutations:
+      - type: remove
+        list: queue
   - name: selectProject
     steps: [select]

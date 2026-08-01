@@ -5,4 +5,20 @@ final class DashboardActionsImpl: DashboardActions {
     func selectProject() {
         print("Dashboard.selectProject")
     }
+
+    func addToQueue() {
+        print("Dashboard.addToQueue")
+    }
+
+    func toggleNotice() {
+        print("Dashboard.toggleNotice")
+    }
+
+    func finishQueued() {
+        print("Dashboard.finishQueued")
+    }
+
+    func dropQueued() {
+        print("Dashboard.dropQueued")
+    }
 }

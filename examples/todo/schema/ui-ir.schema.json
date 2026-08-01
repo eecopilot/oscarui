@@ -74,6 +74,7 @@
         "properties": {
           "name": { "type": "string", "pattern": "^[a-z][A-Za-z0-9]*$" },
           "steps": { "type": "array", "items": { "type": "string" } },
+          "mutations": { "$ref": "#/$defs/mutations" },
           "navigation": { "$ref": "#/$defs/navigation" }
         }
       }
@@ -162,14 +163,90 @@
       "type": "object",
       "description": "键必须与目标 screen 声明的 params 精确对应；值是字面量、当前屏幕的 state 名，或 item.field（要求该 action 只从 list itemTemplate 里触发）",
       "propertyNames": { "pattern": "^[a-z][A-Za-z0-9]*$" },
-      "additionalProperties": {
-        "anyOf": [
-          { "$ref": "#/$defs/propValue" },
-          { "type": "string" },
-          { "type": "boolean" },
-          { "type": "number" }
-        ]
+      "additionalProperties": { "$ref": "#/$defs/scopedValue" }
+    },
+    "scopedValue": {
+      "description": "命中作用域里的名字就是引用（item.field 或当前屏幕的标量 state/param），否则是字面量",
+      "anyOf": [
+        { "$ref": "#/$defs/propValue" },
+        { "type": "string" },
+        { "type": "boolean" },
+        { "type": "number" }
+      ]
+    },
+    "mutations": {
+      "type": "array",
+      "description": "action 触发时按序执行的声明式 state 变更；在原生 steps 之后、navigation 之前运行",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/mutation" }
+    },
+    "mutation": {
+      "type": "object",
+      "required": ["type"],
+      "oneOf": [
+        { "$ref": "#/$defs/setMutation" },
+        { "$ref": "#/$defs/toggleMutation" },
+        { "$ref": "#/$defs/appendMutation" },
+        { "$ref": "#/$defs/removeMutation" },
+        { "$ref": "#/$defs/updateMutation" }
+      ]
+    },
+    "setMutation": {
+      "type": "object",
+      "required": ["type", "state", "value"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "const": "set" },
+        "state": { "type": "string", "pattern": "^[a-z][A-Za-z0-9]*$" },
+        "value": { "$ref": "#/$defs/scopedValue" }
       }
+    },
+    "toggleMutation": {
+      "type": "object",
+      "required": ["type", "state"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "const": "toggle" },
+        "state": { "type": "string", "pattern": "^[a-z][A-Za-z0-9]*$" }
+      }
+    },
+    "appendMutation": {
+      "type": "object",
+      "required": ["type", "list", "values"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "const": "append" },
+        "list": { "type": "string", "pattern": "^[a-z][A-Za-z0-9]*$" },
+        "values": { "$ref": "#/$defs/mutationValues" }
+      }
+    },
+    "removeMutation": {
+      "type": "object",
+      "description": "移除触发该 action 的那一行，因此只能用在 list itemTemplate 里触发的 action 上",
+      "required": ["type", "list"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "const": "remove" },
+        "list": { "type": "string", "pattern": "^[a-z][A-Za-z0-9]*$" }
+      }
+    },
+    "updateMutation": {
+      "type": "object",
+      "description": "改写触发该 action 的那一行，因此只能用在 list itemTemplate 里触发的 action 上",
+      "required": ["type", "list", "values"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "const": "update" },
+        "list": { "type": "string", "pattern": "^[a-z][A-Za-z0-9]*$" },
+        "values": { "$ref": "#/$defs/mutationValues" }
+      }
+    },
+    "mutationValues": {
+      "type": "object",
+      "description": "键必须是目标 list item 声明过的字段；值的取值规则与导航传参一致",
+      "minProperties": 1,
+      "propertyNames": { "pattern": "^[a-z][A-Za-z0-9]*$" },
+      "additionalProperties": { "$ref": "#/$defs/scopedValue" }
     },
     "condition": {
       "type": "object",
@@ -327,14 +404,7 @@
     },
     "propMap": {
       "type": "object",
-      "additionalProperties": {
-        "anyOf": [
-          { "$ref": "#/$defs/propValue" },
-          { "type": "string" },
-          { "type": "boolean" },
-          { "type": "number" }
-        ]
-      }
+      "additionalProperties": { "$ref": "#/$defs/scopedValue" }
     },
     "componentNode": {
       "type": "object",
@@ -350,14 +420,7 @@
     "componentRef": {
       "type": "object",
       "required": ["use"],
-      "additionalProperties": {
-        "anyOf": [
-          { "$ref": "#/$defs/propValue" },
-          { "type": "string" },
-          { "type": "boolean" },
-          { "type": "number" }
-        ]
-      },
+      "additionalProperties": { "$ref": "#/$defs/scopedValue" },
       "properties": {
         "use": {
           "anyOf": [

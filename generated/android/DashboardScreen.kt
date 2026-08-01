@@ -20,6 +20,12 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 
+data class QueueItem(
+    val id: Int,
+    val label: String,
+    val done: Boolean
+)
+
 data class ProjectsItem(
     val id: Int,
     val name: String,
@@ -27,6 +33,10 @@ data class ProjectsItem(
 )
 
 interface DashboardActions {
+    fun addToQueue()
+    fun toggleNotice()
+    fun finishQueued()
+    fun dropQueued()
     fun selectProject()
 }
 
@@ -35,10 +45,14 @@ fun DashboardScreen(actions: DashboardActions, navigator: OscarNavigator) {
     var isEmpty by remember { mutableStateOf<Boolean>(false) }
     var release by remember { mutableStateOf("Phase 4") }
     var screenCount by remember { mutableStateOf<Int>(2) }
-    val projects = remember { listOf(
+    var draftName by remember { mutableStateOf("") }
+    var queue by remember { mutableStateOf<List<QueueItem>>(listOf(
+        QueueItem(id = 0, label = "Wire the runtime interpreters", done = false)
+    )) }
+    var projects by remember { mutableStateOf<List<ProjectsItem>>(listOf(
         ProjectsItem(id = 0, name = "Login screen", platform = "SwiftUI / Compose"),
         ProjectsItem(id = 1, name = "Phase 2 shell", platform = "Navigation + lists")
-    ) }
+    )) }
 
     Box(
         modifier = Modifier.fillMaxSize().background(Theme.Colors.background).safeDrawingPadding(),
@@ -70,6 +84,86 @@ fun DashboardScreen(actions: DashboardActions, navigator: OscarNavigator) {
                     style = Theme.Typography.body,
                     color = Theme.Colors.textSecondary
                 )
+            }
+            OutlinedTextField(
+                value = draftName,
+                onValueChange = { draftName = it },
+                placeholder = { Text("Queue an item", style = Theme.Typography.body, color = Theme.Colors.placeholder) },
+                singleLine = true,
+                textStyle = Theme.Typography.body,
+                shape = RoundedCornerShape(Theme.Radius.normal),
+                colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Theme.Colors.textPrimary, unfocusedTextColor = Theme.Colors.textPrimary, focusedBorderColor = Theme.Colors.primary, unfocusedBorderColor = Theme.Colors.border, focusedContainerColor = Theme.Colors.fieldBackground, unfocusedContainerColor = Theme.Colors.fieldBackground, focusedPlaceholderColor = Theme.Colors.placeholder, unfocusedPlaceholderColor = Theme.Colors.placeholder),
+                modifier = Modifier.fillMaxWidth().height(Theme.Size.controlHeight)
+            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(Theme.Spacing.tight),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(
+                    onClick = { actions.addToQueue(); queue = queue + QueueItem(id = (queue.maxOfOrNull { it.id } ?: -1) + 1, label = draftName, done = false); draftName = "" },
+                    modifier = Modifier.height(Theme.Size.controlHeight).widthIn(min = Theme.Size.buttonMinWidth),
+                    contentPadding = PaddingValues(horizontal = Theme.Spacing.normal),
+                    shape = RoundedCornerShape(Theme.Radius.large),
+                    colors = ButtonDefaults.textButtonColors(contentColor = Theme.Colors.primary)
+                ) {
+                    Text(
+                        text = "Queue it",
+                        style = Theme.Typography.body
+                    )
+                }
+                TextButton(
+                    onClick = { actions.toggleNotice(); isEmpty = !isEmpty },
+                    modifier = Modifier.height(Theme.Size.controlHeight).widthIn(min = Theme.Size.buttonMinWidth),
+                    contentPadding = PaddingValues(horizontal = Theme.Spacing.normal),
+                    shape = RoundedCornerShape(Theme.Radius.large),
+                    colors = ButtonDefaults.textButtonColors(contentColor = Theme.Colors.primary)
+                ) {
+                    Text(
+                        text = "Toggle notice",
+                        style = Theme.Typography.body
+                    )
+                }
+            }
+            LazyColumn(
+                verticalArrangement = Arrangement.spacedBy(Theme.Spacing.normal)
+            ) {
+                itemsIndexed(queue) { index, item ->
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(Theme.Spacing.tight),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = item.label,
+                            style = Theme.Typography.body,
+                            color = Theme.Colors.textPrimary
+                        )
+                        Spacer(modifier = Modifier.weight(1f))
+                        TextButton(
+                            onClick = { actions.finishQueued(); queue = queue.map { if (it.id == item.id) it.copy(done = true) else it } },
+                            modifier = Modifier.height(Theme.Size.controlHeight).widthIn(min = Theme.Size.buttonMinWidth),
+                            contentPadding = PaddingValues(horizontal = Theme.Spacing.normal),
+                            shape = RoundedCornerShape(Theme.Radius.large),
+                            colors = ButtonDefaults.textButtonColors(contentColor = Theme.Colors.primary)
+                        ) {
+                            Text(
+                                text = "Done",
+                                style = Theme.Typography.body
+                            )
+                        }
+                        TextButton(
+                            onClick = { actions.dropQueued(); queue = queue.filter { it.id != item.id } },
+                            modifier = Modifier.height(Theme.Size.controlHeight).widthIn(min = Theme.Size.buttonMinWidth),
+                            contentPadding = PaddingValues(horizontal = Theme.Spacing.normal),
+                            shape = RoundedCornerShape(Theme.Radius.large),
+                            colors = ButtonDefaults.textButtonColors(contentColor = Theme.Colors.primary)
+                        ) {
+                            Text(
+                                text = "Drop",
+                                style = Theme.Typography.body
+                            )
+                        }
+                    }
+                }
             }
             LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(0.dp),

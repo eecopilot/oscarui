@@ -2,6 +2,10 @@
 package app.generated
 
 interface DashboardActions {
+    fun addToQueue()
+    fun toggleNotice()
+    fun finishQueued()
+    fun dropQueued()
     fun selectProject()
 }
 
@@ -16,6 +20,10 @@ class RuntimeNativeActions {
 
     fun invoke(screen: String, action: String) {
         when ("$screen.$action") {
+            "Dashboard.addToQueue" -> dashboard.addToQueue()
+            "Dashboard.toggleNotice" -> dashboard.toggleNotice()
+            "Dashboard.finishQueued" -> dashboard.finishQueued()
+            "Dashboard.dropQueued" -> dashboard.dropQueued()
             "Dashboard.selectProject" -> dashboard.selectProject()
             "Login.login" -> login.login()
             "Login.forgotPassword" -> login.forgotPassword()

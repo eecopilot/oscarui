@@ -6,9 +6,11 @@ import {
   actionPropNames,
   actionsByName,
   componentsByName,
+  listItemType,
   propBindingNames,
   screenBindingNames,
   screenLayout,
+  stateDeclarations,
 } from './renderer/ir-utils.mjs';
 
 function screenAlignment(layout) {
@@ -65,7 +67,10 @@ export function emitScreenKotlin(ir, components = [], screens = []) {
   for (const s of ir.state ?? []) {
     const def = emitStateDefault(s);
     if (s.type === 'list') {
-      lines.push(`    val ${s.name} = remember { ${def} }`);
+      // Mutations reassign the whole list, so it has to be observable state
+      // rather than a remembered constant. The type argument is explicit
+      // because an empty default would otherwise infer List<Nothing>.
+      lines.push(`    var ${s.name} by remember { mutableStateOf<List<${listItemType(s)}>>(${def}) }`);
     } else {
       lines.push(`    var ${s.name} by remember { mutableStateOf${s.type === 'string' ? '' : `<${KT_TYPE[s.type]}>`}(${def}) }`);
     }
@@ -77,11 +82,12 @@ export function emitScreenKotlin(ir, components = [], screens = []) {
   const componentsMap = componentsByName(components);
   const screensMap = new Map(screens.map(screen => [screen.screen, screen]));
   const bindings = screenBindingNames(ir);
+  const states = stateDeclarations(ir);
   const rootModifiers = ['Modifier', '.fillMaxSize()', '.background(Theme.Colors.background)'];
   if (layout.safeArea) rootModifiers.push('.safeDrawingPadding()');
 
   const body = [];
-  for (const node of ir.body) body.push(...emitNode(node, { isRootContent: ir.body.length === 1, layout, actions: actionsMap, components: componentsMap, screens: screensMap, bindings }));
+  for (const node of ir.body) body.push(...emitNode(node, { isRootContent: ir.body.length === 1, layout, actions: actionsMap, components: componentsMap, screens: screensMap, bindings, states }));
   const wrapped = ir.body.length > 1
     ? ['Column(modifier = Modifier.fillMaxWidth()) {', ...indent(body, 1), '}']
     : body;

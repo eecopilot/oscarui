@@ -1,5 +1,6 @@
 import { actionNavigationProblems, nativeActionProblems } from './validation/actions.mjs';
-import { duplicateFieldNames, duplicateNames } from './validation/names.mjs';
+import { duplicateFieldNames, duplicateNames, reservedFieldNames } from './validation/names.mjs';
+import { mutationProblems } from './validation/mutations.mjs';
 import { nodeSemanticProblems } from './validation/nodes.mjs';
 import { navigationParamProblems, paramDeclarationProblems } from './validation/params.mjs';
 import { hasToken, themeProblems } from './validation/tokens.mjs';
@@ -16,11 +17,13 @@ export function semanticCheck(ir, tokens, screensByName, componentNames, compone
   errors.push(...actionNavigationProblems(ir, screensByName));
   errors.push(...paramDeclarationProblems(ir));
   errors.push(...navigationParamProblems(ir, screensByName, componentsByName));
+  errors.push(...mutationProblems(ir, componentsByName));
 
 
   for (const state of ir.state ?? []) {
     if (state.type === 'list') {
       errors.push(...duplicateFieldNames(state.item?.fields, `state "${state.name}" item`));
+      errors.push(...reservedFieldNames(state.item?.fields, `state "${state.name}" item`));
     }
   }
 

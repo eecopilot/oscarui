@@ -1,7 +1,10 @@
 export const RUNTIME_BUNDLE_FORMAT = 'oscarui.runtime.bundle';
 export const RUNTIME_BUNDLE_VERSION = 1;
 export const RUNTIME_API_VERSION = 1;
-export const UI_SCHEMA_VERSION = 1;
+// 2: actions gained `mutations`. An interpreter that predates them would accept
+// such a bundle and silently do nothing on tap, so the gate is exact-match and
+// this must be bumped in lockstep with the two interpreters.
+export const UI_SCHEMA_VERSION = 2;
 export const RUNTIME_BUNDLE_FILE = 'oscarui.runtime.json';
 
 export const RUNTIME_NODE_KEYS = {

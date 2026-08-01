@@ -2,6 +2,10 @@
 import Foundation
 
 protocol DashboardActions {
+    func addToQueue()
+    func toggleNotice()
+    func finishQueued()
+    func dropQueued()
     func openShowcase()
     func selectProject()
 }
@@ -21,6 +25,14 @@ final class RuntimeNativeActions {
 
     func invoke(screen: String, action: String) {
         switch (screen, action) {
+        case ("Dashboard", "addToQueue"):
+            dashboard.addToQueue()
+        case ("Dashboard", "toggleNotice"):
+            dashboard.toggleNotice()
+        case ("Dashboard", "finishQueued"):
+            dashboard.finishQueued()
+        case ("Dashboard", "dropQueued"):
+            dashboard.dropQueued()
         case ("Dashboard", "openShowcase"):
             dashboard.openShowcase()
         case ("Dashboard", "selectProject"):

@@ -7,6 +7,12 @@ class TodosActionsImpl : TodosActions {
     override fun addTodo() {
         Log.d("OscarUI", "Todos.addTodo")
     }
+    override fun completeTodo() {
+        Log.d("OscarUI", "Todos.completeTodo")
+    }
+    override fun deleteTodo() {
+        Log.d("OscarUI", "Todos.deleteTodo")
+    }
     override fun openTodo() {
         Log.d("OscarUI", "Todos.openTodo")
     }

@@ -5,6 +5,12 @@ final class TodosActionsImpl: TodosActions {
     func addTodo() {
         print("Todos.addTodo")
     }
+    func completeTodo() {
+        print("Todos.completeTodo")
+    }
+    func deleteTodo() {
+        print("Todos.deleteTodo")
+    }
     func openTodo() {
         print("Todos.openTodo")
     }

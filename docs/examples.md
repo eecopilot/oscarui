@@ -101,6 +101,67 @@ Two limits worth knowing: params cannot seed mutable state (a `textField` still
 needs its own `state`), and Compile Mode passes them through the native back
 stack, so they survive `pop` but not a process restart.
 
+## State mutations
+
+An action can change the screen's own state declaratively, so "add a row" is
+visible in the IR instead of hidden inside a native step:
+
+```yaml
+state:
+  - name: draft
+    type: string
+  - name: todos
+    type: list
+    item:
+      fields:
+        - name: title
+          type: string
+        - name: status
+          type: string
+
+actions:
+  - name: addTodo
+    mutations:
+      - type: append
+        list: todos
+        values:
+          title: draft # a state name in scope resolves to its value
+          status: open # anything else is a literal
+      - type: set
+        state: draft
+        value: ""
+  - name: toggleFilter
+    mutations:
+      - type: toggle # scalar bool state only
+        state: showDone
+```
+
+`remove` and `update` rewrite **the row that triggered the action**, so they may
+only be reached from inside that list's `itemTemplate` — validation enforces it:
+
+```yaml
+actions:
+  - name: completeTodo
+    mutations:
+      - type: update
+        list: todos
+        values:
+          status: done
+  - name: deleteTodo
+    mutations:
+      - type: remove
+        list: todos
+```
+
+Values follow the same rule as navigation params, so there is one rule to learn
+for both. An action runs its native `steps` first, then its mutations in order,
+then its navigation edge — so a `push` sees the state the mutations produced.
+
+Three limits worth knowing: a mutation can only write state the screen itself
+declares (no cross-screen writes), the result does not survive navigating away
+and back, and a bare lowercase value becomes a reference the day a state of that
+name is declared.
+
 ## Lists and item binding
 
 ```yaml

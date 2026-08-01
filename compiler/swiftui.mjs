@@ -10,6 +10,7 @@ import {
   propBindingNames,
   screenBindingNames,
   screenLayout,
+  stateDeclarations,
 } from './renderer/ir-utils.mjs';
 
 function rootAlignment(node) {
@@ -71,8 +72,9 @@ export function emitScreenSwift(ir, components = [], screens = []) {
   const componentsMap = componentsByName(components);
   const screensMap = new Map(screens.map(screen => [screen.screen, screen]));
   const bindings = screenBindingNames(ir);
+  const states = stateDeclarations(ir);
   const body = [];
-  for (const node of ir.body) body.push(...emitNode(node, { isRootContent: false, layout, actions: actionsMap, components: componentsMap, screens: screensMap, bindings }));
+  for (const node of ir.body) body.push(...emitNode(node, { isRootContent: false, layout, actions: actionsMap, components: componentsMap, screens: screensMap, bindings, states }));
   const content = ir.body.length > 1 ? ['VStack {', ...indent(body, 1), '}'] : body;
   const fallbackAlignment = rootAlignment(ir.body.length === 1 ? ir.body[0] : undefined);
   const alignment = screenAlignment(layout, fallbackAlignment);

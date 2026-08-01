@@ -74,7 +74,8 @@
     "diagnostics:test": "node compiler/diagnostics-selftest.mjs",
     "interpolation:test": "node compiler/interpolation-selftest.mjs",
     "navparams:test": "node compiler/navparams-selftest.mjs",
-    "test": "npm run validate && npm run plugins:validate && npm run build && npm run build:runtime && npm run runtime:selftest && npm run runtime:parity && npm run golden:verify && npm run host:verify && npm run diagnostics:test && npm run interpolation:test && npm run navparams:test"
+    "mutations:test": "node compiler/mutations-selftest.mjs",
+    "test": "npm run validate && npm run plugins:validate && npm run build && npm run build:runtime && npm run runtime:selftest && npm run runtime:parity && npm run golden:verify && npm run host:verify && npm run diagnostics:test && npm run interpolation:test && npm run navparams:test && npm run mutations:test"
   },
   "keywords": [
     "swiftui",

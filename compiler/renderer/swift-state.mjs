@@ -18,9 +18,11 @@ export function emitListStateTypes(ir) {
   for (const state of ir.state ?? []) {
     if (state.type !== 'list') continue;
     lines.push(`    struct ${listItemType(state)}: Identifiable, Hashable {`);
+    // `id` is the row identity remove/update match on and never changes; the
+    // declared fields are var so an `update` mutation can assign in place.
     lines.push('        let id: Int');
     for (const field of state.item.fields) {
-      lines.push(`        let ${field.name}: ${SWIFT_TYPE[field.type]}`);
+      lines.push(`        var ${field.name}: ${SWIFT_TYPE[field.type]}`);
     }
     lines.push('    }', '');
   }

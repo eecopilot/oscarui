@@ -35,15 +35,22 @@
     - 传输:iOS 把入参做成 `OscarRoute` 的关联值;Android 编码进路由(Base64url JSON)。两端都随栈帧走,所以同一屏幕用不同入参 push 两次不会串,`pop` 回来入参还在。
     - 验证:两端 × Compile/Runtime 四个宿主全部真实编译通过;Android 两种模式实测点第二行(而非第一行,以排除"沿用旧写死默认值"的假阳性)后详情页显示 `Ship phase 4 hardening` / `Status: done`,转发到 EditTodo 显示 `Editing: Ship phase 4 hardening`,`pop` 回详情页入参保持不变。iOS Compile Mode 实测详情页渲染出入参值(该屏已无任何 state 默认值,值只可能来自路由)。
     - 已知边界:入参喂不进可变 state(`textField` 仍需自带 state),且只随栈驻留内存,进程被杀后不恢复。两条都记在 `examples/todo/NOTES.md`。
-  - [ ] 声明式列表/状态变更原语(append/remove/update/toggle)
+  - [x] 声明式列表/状态变更原语(append/remove/update/toggle)—— **2026-07-31 完成。** action 新增 `mutations`,五个动词:`set`/`toggle` 改标量 state,`append`/`remove`/`update` 改 list;`remove`/`update` 作用于**触发该 action 的那一行**。取值规则与导航传参完全一致(命中作用域里的名字就是引用,否则是字面量),两处共用 `compiler/validation/action-values.mjs` 的同一份实现,所以不会各自漂移。执行顺序:原生 `steps` → mutations(按序)→ navigation。参考实现 `compiler/validation/mutations.mjs` + 两端 `*-expressions.mjs` 的 `mutationLine()`,两个原生解释器各自复刻同一套语义。
+    - 行身份:两端渲染器给每行一个合成 `id`(iOS `Identifiable`,Kotlin data class 字段),`remove`/`update` 靠它认人;`append` 取"当前最大 id + 1",不复用已删除的 id。因此 `id` 成了 list item 的保留字段名,validate 会拦。Runtime Mode 的两个解释器在装载 default 时同样注入 `id`,保证两模式认人方式一致。
+    - 校验(`npm run mutations:test` 锁住 15 条):目标未声明/是只读入参/标量与 list 用错动词/`toggle` 用在非 bool 上、`append` 漏字段或多字段、字面量与 state 引用类型不符、`item.` 用在非列表触发的 action 上、`remove`/`update` 从别的列表或列表外触发、组件声明 mutations、list item 字段取名 `id`——全部 validate 报错。
+    - 兼容性:`UI_SCHEMA_VERSION` 升到 2(constants.mjs + 两个解释器同步)。老解释器遇到带 mutations 的 bundle 会直接拒绝,而不是静默"点了没反应"。
+    - 验证:两端 × Compile/Runtime 四个宿主全部真实编译通过;Android 上两个模式各跑一遍 append/set/update/remove,用 `uiautomator dump` 读文字确认(update 点第三行、remove 点第二行,以排除写死首行/索引错位的假阳性),`toggle` 在仓库自带 Dashboard 上实测双向生效。iOS 侧为编译验证。
   - [ ] 派生状态(count/filter 级别的 computed state)
   - [x] ~~声明式返回导航(`type: pop`)~~ —— **2026-07-31 复核:此缺口不成立,原记录有误(与 text 绑定那条同类)。** `navigation: {type: pop}` 自 Phase 2(`18f9df0`)起就已端到端可用:schema 的 navigation `oneOf` 第二分支、两端渲染器(`router.pop()` / `navigator.pop()`)、两个原生解释器都在。dogfood 当时没查 schema 就记成了缺口。已把 todo 例子里所有"返回"改成 `pop`(TodoDetail 的 Back to list、EditTodo 的 Save/Discard、Stats 的 Back to todos),Android 实测 pop 回到详情页且入参仍在。
   - [ ] 入参无法给可变 state 播种(来源:做完传参后新发现)。入参只读,`textField` 绑不上,所以"把当前标题预填进编辑框"仍不可表达;需要 state 的 default 支持表达式而不只是字面量。
+  - [ ] **屏幕 state 不跨导航存活**(来源:做完 mutations 后实测发现)。加一行 → push → `pop` 回来,新加的行没了,列表回到 default;**两端、两个模式都一样**(Android 实测)。根因是 state 用 `@State` / `remember`,离开屏幕随 composition 销毁,不是 saveable 的。这条不是 mutations 引入的(textField 一直如此),但在列表能增删之后才成为用户可见的数据丢失。需要给 state 一个持久化层级(临时 / 随栈保存 / 跨进程),现在一级都没有。
+  - [ ] 跨屏改不了别人的 state(来源:同上)。mutation 只能改本屏声明的 state,详情页因此改不动列表页的那一行。需要共享/提升状态的概念。
+  - [ ] 字面量与引用无法强制区分(来源:同上)。`status: open` 是字面量只因为没有叫 `open` 的 state;将来加一个同名 state 会让它**静默变成引用**。歧义规则本就存在(组件 prop、导航传参共用),但 mutations 让字面量字符串常见得多。缺一个显式转义。
   - [ ] `steps` 动词校验(目前任意字符串都通过 validate)
   - [x] **顺带修掉的既存 bug:Kotlin 字符串字面量未转义 `$`**(2026-07-30 实测发现)。`value: "Total $showImage items"` 在 Android 上被 Kotlin 当成字符串模板,静默渲染成 "Total true items"(`$showImage` 解析到了生成的同名变量),iOS 则原样显示 `$showImage`——两端静默不一致且不报错、能编译通过。已新增 `escKotlin()` 并应用到全部由 IR 内容生成的 Kotlin 字面量(text、listRow 标题/副标题、button label、textField placeholder、image url、string state 默认值)。
 
 - [ ] **补齐真实 App 必需的 UI 节点**(现有约 10 种节点,第一周就会撞墙)
-  - [ ] 控件:`toggle`、`picker`、`slider`、`checkbox`
+  - [ ] 控件:`toggle`、`picker`、`slider`、`checkbox`(这里指**节点**;action 上的 `toggle` mutation 动词已完成,是另一回事)
   - [ ] 导航:Tab 导航、modal/sheet、alert/confirm 对话框
   - [ ] 状态:加载态、错误态、下拉刷新
   - [x] ~~逻辑:`visibleWhen` 支持 `equals` 以外的条件(如 notEquals/isEmpty/组合条件)~~ —— **2026-07-31 复核:`notEquals` 已经有了**,同样自 Phase 2(`18f9df0`)起就在 schema、两端渲染器和两个解释器里(`condition` 的 `equals`/`notEquals` 互斥)。Stats 页现在同时用了两个分支作为活证据。仍然缺的是 `isEmpty` 和组合条件(and/or),已拆成下面一条。

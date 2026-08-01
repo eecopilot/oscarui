@@ -53,5 +53,5 @@ After changing `src/app.config.yaml`, any `src/screens/*.ui.yaml`, `src/componen
 - Screen names are PascalCase and become native type names.
 - Component names are PascalCase and become reusable native type names.
 - State, prop, and action names are lower camelCase.
-- Actions declared in IR are only call sites; platform-specific action behavior belongs outside generated files.
+- Actions declared in IR are call sites plus optional declarative `mutations`; anything beyond a state change is platform-specific behavior and belongs outside generated files.
 - Prefer extending the closed component set deliberately over adding one-off escape hatches.
