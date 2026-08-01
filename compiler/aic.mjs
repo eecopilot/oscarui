@@ -17,7 +17,7 @@ import { appConfigProblems, loadAppConfig } from './app-config.mjs';
 import { componentRefProblems } from './ir-normalize.mjs';
 import { semanticCheck, themeProblems } from './ir-semantics.mjs';
 import { validatePlugins } from './plugin-validator.mjs';
-import { createSchemaValidators } from './schema-validators.mjs';
+import { createSchemaValidators, schemaErrorMessage } from './schema-validators.mjs';
 import { loadComponents, loadScreens, loadTokens } from './source-loader.mjs';
 import { buildRuntime as emitRuntimeBuild } from './runtime/build.mjs';
 import { runtimeCompatibilityProblems } from './runtime/validation.mjs';
@@ -62,7 +62,7 @@ function validate() {
   const appConfigErrors = [];
   if (!validateAppConfigSchema(appConfig)) {
     for (const e of validateAppConfigSchema.errors)
-      appConfigErrors.push(`${e.instancePath || '/'}: ${e.message}`);
+      appConfigErrors.push(`${e.instancePath || '/'}: ${schemaErrorMessage(e)}`);
   } else {
     appConfigErrors.push(...appConfigProblems(appConfig, ROOT));
   }
@@ -94,7 +94,7 @@ function validate() {
     const problems = [];
     if (!validateSchema(raw)) {
       for (const e of validateSchema.errors)
-        problems.push(`${e.instancePath || '/'}: ${e.message}`);
+        problems.push(`${e.instancePath || '/'}: ${schemaErrorMessage(e)}`);
     } else {
       problems.push(...componentRefProblems(raw, ROOT, sourceFile, SRC_ROOT));
       if (screenFilesByName.has(ir.screen)) {
@@ -116,7 +116,7 @@ function validate() {
     const problems = [];
     if (!validateSchema(raw)) {
       for (const e of validateSchema.errors)
-        problems.push(`${e.instancePath || '/'}: ${e.message}`);
+        problems.push(`${e.instancePath || '/'}: ${schemaErrorMessage(e)}`);
     } else {
       problems.push(...componentRefProblems(raw, ROOT, sourceFile, SRC_ROOT));
       if (componentFilesByName.has(ir.component)) {

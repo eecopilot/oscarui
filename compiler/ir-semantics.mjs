@@ -3,6 +3,7 @@ import { duplicateFieldNames, duplicateNames, reservedFieldNames } from './valid
 import { mutationProblems } from './validation/mutations.mjs';
 import { nodeSemanticProblems } from './validation/nodes.mjs';
 import { navigationParamProblems, paramDeclarationProblems } from './validation/params.mjs';
+import { actionStepProblems } from './validation/steps.mjs';
 import { hasToken, themeProblems } from './validation/tokens.mjs';
 
 export { themeProblems };
@@ -15,6 +16,7 @@ export function semanticCheck(ir, tokens, screensByName, componentNames, compone
   errors.push(...duplicateNames(ir.params, 'param'));
   errors.push(...duplicateNames(ir.actions, 'action'));
   errors.push(...actionNavigationProblems(ir, screensByName));
+  errors.push(...actionStepProblems(ir));
   errors.push(...paramDeclarationProblems(ir));
   errors.push(...navigationParamProblems(ir, screensByName, componentsByName));
   errors.push(...mutationProblems(ir, componentsByName));

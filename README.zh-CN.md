@@ -254,12 +254,16 @@ body:
 
 actions:
   - name: login
-    steps: [validate, call_api, save_token, navigate]
+    steps: [validate, call_api, persist, navigate]
+    navigation:
+      type: push
+      screen: Dashboard
   - name: forgotPassword
-    steps: [navigate]
 ```
 
 IR 里应引用 token 名，比如 `spacing: normal`、`contentWidth: compact`，不要写裸数值。
+
+`steps` 描述的是这个 action 手写原生实现干了什么；它不生成任何代码，所以动词是闭集（`validate`、`call_api`、`load`、`persist`、`navigate`、`open_url`、`select`、`share`、`track`、`notify`），拼错会被 validate 拦下，而不是悄悄变成一句假话。`steps` 可以不写，但写了就必须与 action 本身一致：`navigate` 专指这个 action 自己的 navigation 边，因此有边才能写、有边就得写，且必须是最后一步。详见 [docs/examples.md](docs/examples.md#hand-written-native-actions)。
 
 需要知道"点了哪一项"的屏幕用 `params` 声明入参，每条 push 边都必须精确传齐：
 

@@ -73,7 +73,7 @@
         "additionalProperties": false,
         "properties": {
           "name": { "type": "string", "pattern": "^[a-z][A-Za-z0-9]*$" },
-          "steps": { "type": "array", "items": { "type": "string" } },
+          "steps": { "type": "array", "items": { "$ref": "#/$defs/stepVerb" } },
           "mutations": { "$ref": "#/$defs/mutations" },
           "navigation": { "$ref": "#/$defs/navigation" }
         }
@@ -82,6 +82,21 @@
   },
   "$defs": {
     "spacing": { "enum": ["none", "tight", "normal", "loose"] },
+    "stepVerb": {
+      "description": "action 触发时原生实现做的事,按序声明。词表是闭集,拼错会被 validate 拦下;`navigate` 专指 IR 的 navigation 边,系统浏览器/深链用 open_url",
+      "enum": [
+        "validate",
+        "call_api",
+        "load",
+        "persist",
+        "navigate",
+        "open_url",
+        "select",
+        "share",
+        "track",
+        "notify"
+      ]
+    },
     "scalarType": { "enum": ["string", "bool", "int", "double"] },
     "propType": { "enum": ["string", "bool", "int", "double", "action"] },
     "state": {

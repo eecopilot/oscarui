@@ -254,12 +254,16 @@ body:
 
 actions:
   - name: login
-    steps: [validate, call_api, save_token, navigate]
+    steps: [validate, call_api, persist, navigate]
+    navigation:
+      type: push
+      screen: Dashboard
   - name: forgotPassword
-    steps: [navigate]
 ```
 
 IR should reference token names, such as `spacing: normal` and `contentWidth: compact`. Avoid raw numeric values in screen IR.
+
+`steps` documents what an action's hand-written native code does; it generates nothing, so the verbs are a closed set (`validate`, `call_api`, `load`, `persist`, `navigate`, `open_url`, `select`, `share`, `track`, `notify`) and a typo is rejected instead of quietly becoming fiction. Declaring `steps` is optional, but a summary that exists must match the action: `navigate` means this action's own navigation edge, so it belongs there exactly when an edge does, and last. See [docs/examples.md](docs/examples.md#hand-written-native-actions).
 
 A screen that needs to know what was tapped declares `params`, and every `push` edge that opens it supplies exactly those values:
 

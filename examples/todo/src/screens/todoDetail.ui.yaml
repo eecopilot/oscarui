@@ -63,7 +63,7 @@ body:
 
 actions:
   - name: markDone
-    steps: [save]
+    steps: [persist]
   # 入参可以继续往下传:todoTitle 在这里是本屏的 param,不是 state。
   - name: editTodo
     steps: [navigate]

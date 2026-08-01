@@ -20,7 +20,7 @@ body:
 
 actions:
   - name: submit
-    steps: [validate, submit]
+    steps: [validate, call_api]
 ```
 
 ## Native navigation
@@ -299,4 +299,40 @@ class LoginActionsImpl : LoginActions {
         // Native Kotlin implementation
     }
 }
+```
+
+`steps` summarises, in the IR, what that hand-written code does. It generates
+nothing — both platforms emit a bare `actions.login()` — so it is documentation,
+and validation is the only thing keeping it true. The verbs are a closed set:
+
+| verb | means |
+|---|---|
+| `validate` | check input before doing the rest |
+| `call_api` | talk to a remote service |
+| `load` | read from storage or cache |
+| `persist` | write to storage, keychain, or database |
+| `navigate` | follow this action's `navigation` edge |
+| `open_url` | hand off to the system browser or a deep link |
+| `select` | record or emit a selection |
+| `share` | present the system share sheet |
+| `track` | send an analytics event |
+| `notify` | show a toast, alert, or local notification |
+
+Anything outside the set is rejected, so `save_token` fails and suggests the
+allowed verbs rather than silently becoming a typo nobody notices.
+
+`steps` is optional, but a summary that exists has to be complete: `navigate`
+means this action's own `navigation` edge and nothing else, so it may not appear
+without one (native code that leaves the app is `open_url`), it may not be
+omitted when one is present, and since the edge runs after the native call it is
+always the last step.
+
+```yaml
+actions:
+  - name: login
+    steps: [validate, call_api, persist, navigate] # navigate last
+    navigation:
+      type: push
+      screen: Dashboard
+  - name: forgotPassword # no steps: claims nothing, so nothing to contradict
 ```

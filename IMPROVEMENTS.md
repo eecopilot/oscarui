@@ -46,7 +46,11 @@
   - [ ] **屏幕 state 不跨导航存活**(来源:做完 mutations 后实测发现)。加一行 → push → `pop` 回来,新加的行没了,列表回到 default;**两端、两个模式都一样**(Android 实测)。根因是 state 用 `@State` / `remember`,离开屏幕随 composition 销毁,不是 saveable 的。这条不是 mutations 引入的(textField 一直如此),但在列表能增删之后才成为用户可见的数据丢失。需要给 state 一个持久化层级(临时 / 随栈保存 / 跨进程),现在一级都没有。
   - [ ] 跨屏改不了别人的 state(来源:同上)。mutation 只能改本屏声明的 state,详情页因此改不动列表页的那一行。需要共享/提升状态的概念。
   - [ ] 字面量与引用无法强制区分(来源:同上)。`status: open` 是字面量只因为没有叫 `open` 的 state;将来加一个同名 state 会让它**静默变成引用**。歧义规则本就存在(组件 prop、导航传参共用),但 mutations 让字面量字符串常见得多。缺一个显式转义。
-  - [ ] `steps` 动词校验(目前任意字符串都通过 validate)
+  - [x] `steps` 动词校验 —— **2026-08-01 完成。** `steps` 不参与 codegen(两端都只产出 `actions.<name>()`,两个解释器根本不读它),所以写错了不会编译失败,只会误导下一个读 IR 的人——越来越多是模型。动词因此收成 schema 闭集 `stepVerb`:`validate` / `call_api` / `load` / `persist` / `navigate` / `open_url` / `select` / `share` / `track` / `notify`,越界即报错。参考实现 `compiler/validation/steps.mjs`。
+    - schema 管不到的是"这句交代与 action 本身对不对得上",所以另加语义校验:`navigate` 专指本 action 自己的 navigation 边(原生跳出 App 用 `open_url`),因此有边才能写、有边就得写;又因为边总在原生调用之后跑,`navigate` 必须是最后一步;同一动词不能重复。`steps` 仍可整个不写——不表态就没有假话,只有写出来的交代才必须完整。
+    - 顺带修掉:ajv 的 enum 报错原文是 "must be equal to one of the allowed values",偏偏不告诉你允许哪些值。改成列出全部候选(`schemaErrorMessage()`),schema 里所有闭集枚举都受益。
+    - 校验(`npm run steps:test` 锁住 7 条):越界动词、拼错动词、重复动词、`navigate` 无边、有边却不写 `navigate`、`navigate` 不在末位,以及"整个不写 steps 合法"。
+    - 上线当场抓出两处真错:`forgotPassword` 声明了 `navigate` 却没有任何 navigation 边(原生实现只打一行日志——这句假话在 `src/`、`templates/default/`、parity fixture 三处都躺着),parity fixture 的 `selectProject` 有 push 边却只写了 `[select]`。另外 `save_token`/`save` 归入 `persist`,docs 里的 `submit` 归入 `call_api`。
   - [x] **顺带修掉的既存 bug:Kotlin 字符串字面量未转义 `$`**(2026-07-30 实测发现)。`value: "Total $showImage items"` 在 Android 上被 Kotlin 当成字符串模板,静默渲染成 "Total true items"(`$showImage` 解析到了生成的同名变量),iOS 则原样显示 `$showImage`——两端静默不一致且不报错、能编译通过。已新增 `escKotlin()` 并应用到全部由 IR 内容生成的 Kotlin 字面量(text、listRow 标题/副标题、button label、textField placeholder、image url、string state 默认值)。
 
 - [ ] **补齐真实 App 必需的 UI 节点**(现有约 10 种节点,第一周就会撞墙)

@@ -165,7 +165,7 @@ actions:
   # Params from inside a list itemTemplate: the tapped row decides the values.
   # `platform` carries a slash, which has to survive Android route encoding.
   - name: selectProject
-    steps: [select]
+    steps: [select, navigate]
     navigation:
       type: push
       screen: Showcase

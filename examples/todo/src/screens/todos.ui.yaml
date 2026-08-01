@@ -73,7 +73,7 @@ actions:
   # 列表增删改现在写在 IR 里,不再藏在原生 steps 黑盒后面:
   # 追加一行,然后把输入框清空。
   - name: addTodo
-    steps: [validate, save]
+    steps: [validate, persist]
     mutations:
       - type: append
         list: todos

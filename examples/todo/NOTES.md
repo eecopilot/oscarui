@@ -51,7 +51,7 @@ Compile Mode 与 Runtime Mode 各跑一遍同样的操作序列,用 `uiautomator
 5. ~~**没有声明式返回**~~ → **2026-07-30 复核:此缺口不成立。** `navigation: {type: pop}` 自 Phase 2(`18f9df0`)起就已存在于 schema、两端渲染器和两个原生解释器里,写这份记录时漏查了。TodoDetail 的"Back to list"、EditTodo 的 Save/Discard、Stats 的"Back to todos"已全部改用 `pop`,栈不再越叠越深;Android 实测 pop 回到详情页后入参仍在。
 6. **没有 checkbox/toggle 控件**,完成状态只能用文字表示(与 IMPROVEMENTS P1 已有条目一致)。
 7. **textField 没有多行模式**,备注只能单行。
-8. **`steps` 动词完全不校验**。`steps: [validate, save]` 里写任何字符串都通过 validate,拼错也不会被发现;要么给出受控词表,要么校验与原生实现的对应关系。
+8. ~~**`steps` 动词完全不校验**~~ → **2026-08-01 已解决。** 动词收成 schema 闭集(`validate` / `call_api` / `load` / `persist` / `navigate` / `open_url` / `select` / `share` / `track` / `notify`),拼错直接报错并列出可选值;另加语义校验盯住"这句交代与 action 对不对得上":`navigate` 只能与本 action 的 navigation 边同时出现,且必须在末位。`steps` 仍可整个不写——不表态就没有假话。本例的 `save` 已归入 `persist`。
 
 以上 1–5、8 已作为新条目并入 IMPROVEMENTS.md P1。
 

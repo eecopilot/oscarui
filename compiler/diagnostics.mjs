@@ -4,6 +4,7 @@ function classify(message) {
   if (/missing .* token|references missing/.test(message)) return ['missing_token', 'Use a token declared in src/theme/tokens.yaml or add the token there first.'];
   if (/undeclared|unknown screen|unknown component|unknown list item field/.test(message)) return ['unknown_reference', 'Declare the referenced state, action, screen, component, or list field before using it.'];
   if (/native action implementation is missing/.test(message)) return ['missing_native_action', 'Add the missing method to the hand-written file under src/native/ios or src/native/android.'];
+  if (/repeats step|"navigate" step|list "navigate"|last step/.test(message)) return ['inconsistent_steps', 'Make the action steps describe what the action really does; "navigate" pairs with a navigation edge and comes last.'];
   if (/duplicate/.test(message)) return ['duplicate_name', 'Rename one declaration so names remain unique within the project.'];
   if (/requires privacy\./.test(message)) return ['missing_privacy_usage', 'Add a user-facing privacy usage description in src/app.config.yaml.'];
   if (/file does not exist/.test(message)) return ['missing_asset', 'Correct the asset path or add the PNG file under src/assets/.'];

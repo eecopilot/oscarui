@@ -50,7 +50,7 @@ body:
 
 actions:
   - name: saveTodo
-    steps: [validate, save, navigate]
+    steps: [validate, persist, navigate]
     navigation:
       type: pop
   - name: discardChanges
