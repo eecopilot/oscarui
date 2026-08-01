@@ -4,6 +4,7 @@ package app.generated
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.util.Base64
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -40,7 +41,7 @@ import java.net.URL
 import java.security.MessageDigest
 
 private const val RUNTIME_API = 1
-private const val UI_SCHEMA_VERSION = 1
+private const val UI_SCHEMA_VERSION = 2
 
 private fun sha256(value: String): String = MessageDigest.getInstance("SHA-256")
     .digest(value.toByteArray(Charsets.UTF_8))
@@ -135,25 +136,36 @@ class RuntimeBundleStore(private val context: Context) {
     }
 }
 
-class RuntimeScreenState(screen: JSONObject) {
+class RuntimeScreenState(screen: JSONObject, params: JSONObject) {
     val values: SnapshotStateMap<String, Any> = mutableStateMapOf()
-    val lists: Map<String, List<Map<String, Any>>>
+    // Mutations rewrite lists, so this is observable state rather than the
+    // constant it used to be.
+    val lists: SnapshotStateMap<String, List<Map<String, Any>>> = mutableStateMapOf()
 
     init {
-        val listValues = mutableMapOf<String, List<Map<String, Any>>>()
         for (state in screen.objects("state")) {
             val name = state.string("name")
             if (state.string("type") == "list") {
                 val rows = state.optJSONArray("default") ?: JSONArray()
-                listValues[name] = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }.map { row ->
-                    row.keys().asSequence().associateWith { key -> row.opt(key).runtimeValue() }
+                // Every row carries the same synthetic identity Compile Mode
+                // assigns, because remove/update match the triggering row on it.
+                lists[name] = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }.mapIndexed { index, row ->
+                    row.keys().asSequence().associateWith { key -> row.opt(key).runtimeValue() } + ("id" to index)
                 }
             } else {
                 values[name] = state.opt("default").runtimeValue()
             }
         }
-        lists = listValues
+        // Params read exactly like state, and validation guarantees no param
+        // shadows a state name, so seeding them here makes every binding, text
+        // template, and condition resolve without a second lookup path.
+        for (name in params.keys()) values[name] = params.opt(name).runtimeValue()
     }
+
+    // Ids are never reused, so a row removed while another is appended cannot
+    // hand its identity to the newcomer.
+    fun nextId(list: String): Int =
+        (lists[list].orEmpty().mapNotNull { it["id"] as? Int }.maxOrNull() ?: -1) + 1
 }
 
 private fun Any?.runtimeValue(): Any = when (this) {
@@ -172,19 +184,35 @@ data class RuntimeContext(
 )
 
 private interface RuntimeNavigator {
-    fun navigate(screen: String)
+    fun navigate(screen: String, params: JSONObject = JSONObject())
     fun pop()
 }
 
+// Params ride inside the route so every back stack entry keeps its own copy and
+// survives restoration. Base64url keeps the payload free of characters that
+// route matching would otherwise have to escape.
+private fun runtimeParamsRoute(screen: String, params: JSONObject): String =
+    if (params.length() == 0) screen
+    else screen + "/" + Base64.encodeToString(
+        params.toString().toByteArray(),
+        Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING
+    )
+
+private fun runtimeParams(encoded: String?): JSONObject =
+    if (encoded.isNullOrEmpty()) JSONObject()
+    else JSONObject(String(Base64.decode(encoded, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)))
+
+private data class RuntimeDestination(val screen: String, val params: JSONObject = JSONObject())
+
 private class RuntimeStateNavigator(startDestination: String) : RuntimeNavigator {
-    private val path = mutableStateListOf(startDestination)
-    val currentRoute: String get() = path.last()
-    override fun navigate(screen: String) { path.add(screen) }
+    private val path = mutableStateListOf(RuntimeDestination(startDestination))
+    val current: RuntimeDestination get() = path.last()
+    override fun navigate(screen: String, params: JSONObject) { path.add(RuntimeDestination(screen, params)) }
     override fun pop() { if (path.size > 1) path.removeAt(path.lastIndex) }
 }
 
 private class RuntimeNavControllerNavigator(private val navController: NavHostController) : RuntimeNavigator {
-    override fun navigate(screen: String) { navController.navigate(screen) }
+    override fun navigate(screen: String, params: JSONObject) { navController.navigate(runtimeParamsRoute(screen, params)) }
     override fun pop() { navController.popBackStack() }
 }
 
@@ -231,13 +259,14 @@ private fun RuntimePlatformNavigation(bundle: RuntimeBundle, actions: RuntimeNat
 @Composable
 private fun RuntimeStaticNavigation(bundle: RuntimeBundle, actions: RuntimeNativeActions) {
     val navigator = remember(bundle.contentHash) { RuntimeStateNavigator(bundle.entryScreen) }
-    val currentRoute = navigator.currentRoute
+    val destination = navigator.current
+    val currentRoute = destination.screen
     val tokens = RuntimeTokens(bundle.tokens)
     MaterialTheme {
         Surface(modifier = Modifier.fillMaxSize(), color = tokens.color("background")) {
             Box(Modifier.fillMaxSize()) {
                 Box(Modifier.padding(top = if (currentRoute != bundle.entryScreen) 56.dp else 0.dp)) {
-                    RuntimeScreen(currentRoute, bundle, navigator, actions)
+                    RuntimeScreen(currentRoute, destination.params, bundle, navigator, actions)
                 }
                 if (currentRoute != bundle.entryScreen) {
                     IconButton(
@@ -257,14 +286,20 @@ private fun androidx.navigation.NavGraphBuilder.runtimeRoutes(
 ) {
     for (screen in bundle.screens) {
         val name = screen.string("screen")
-        composable(name) { entry -> RuntimeScreen(entry.destination.route ?: name, bundle, navigator, actions) }
+        if ((screen.optJSONArray("params")?.length() ?: 0) > 0) {
+            composable("$name/{oscarParams}") { entry ->
+                RuntimeScreen(name, runtimeParams(entry.arguments?.getString("oscarParams")), bundle, navigator, actions)
+            }
+        } else {
+            composable(name) { RuntimeScreen(name, JSONObject(), bundle, navigator, actions) }
+        }
     }
 }
 
 @Composable
-private fun RuntimeScreen(name: String, bundle: RuntimeBundle, navigator: RuntimeNavigator, actions: RuntimeNativeActions) {
+private fun RuntimeScreen(name: String, params: JSONObject, bundle: RuntimeBundle, navigator: RuntimeNavigator, actions: RuntimeNativeActions) {
     val screen = bundle.screen(name) ?: return
-    val state = remember(name, bundle.contentHash) { RuntimeScreenState(screen) }
+    val state = remember(name, bundle.contentHash, params.toString()) { RuntimeScreenState(screen, params) }
     val layout = screen.optJSONObject("layout") ?: JSONObject()
     val tokens = RuntimeTokens(bundle.tokens)
     val modifier = Modifier.fillMaxSize().background(tokens.color("background"))
@@ -328,14 +363,72 @@ private fun RuntimeNode(
         val actual = resolve(condition.string("state"))
         return when { condition.has("equals") -> actual == condition.opt("equals").runtimeValue(); condition.has("notEquals") -> actual != condition.opt("notEquals").runtimeValue(); else -> actual.truthy() }
     }
+    // Mirrors navigationParamValue in compiler/renderer/ir-utils.mjs: a value is
+    // a literal unless it names something in scope. Navigation params and
+    // mutation values both resolve this way.
+    fun scopedValue(value: Any?): Any {
+        if (value is String) {
+            if (value.startsWith("item.")) return context.item[value.removePrefix("item.")] ?: ""
+            context.props[value]?.let { return it }
+            state.values[value]?.let { return it }
+        }
+        return value.runtimeValue()
+    }
+    // Mirrors actionLines in compiler/renderer/compose-expressions.mjs, including
+    // the order: native steps, then these in declaration order, then navigation.
+    fun applyMutations(declaration: JSONObject) {
+        for (mutation in declaration.objects("mutations")) {
+            when (mutation.string("type")) {
+                "set" -> state.values[mutation.string("state")] = scopedValue(mutation.opt("value"))
+                "toggle" -> {
+                    val name = mutation.string("state")
+                    state.values[name] = !state.values[name].truthy()
+                }
+                "append" -> {
+                    val name = mutation.string("list")
+                    val values = mutation.optJSONObject("values") ?: JSONObject()
+                    val row = mutableMapOf<String, Any>("id" to state.nextId(name))
+                    for (field in values.keys()) row[field] = scopedValue(values.opt(field))
+                    state.lists[name] = state.lists[name].orEmpty() + row
+                }
+                "remove" -> {
+                    val identity = context.item["id"]
+                    if (identity != null) {
+                        val name = mutation.string("list")
+                        state.lists[name] = state.lists[name].orEmpty().filter { it["id"] != identity }
+                    }
+                }
+                "update" -> {
+                    val identity = context.item["id"]
+                    if (identity != null) {
+                        val name = mutation.string("list")
+                        val values = mutation.optJSONObject("values") ?: JSONObject()
+                        state.lists[name] = state.lists[name].orEmpty().map { row ->
+                            if (row["id"] != identity) row
+                            else row + values.keys().asSequence().associateWith { scopedValue(values.opt(it)) }
+                        }
+                    }
+                }
+            }
+        }
+    }
     fun perform(requested: String) {
         var action = requested
         val seen = mutableSetOf<String>()
         while (context.actionProps.containsKey(action) && seen.add(action)) action = context.actionProps[action].orEmpty()
         actions.invoke(screenName, action)
         val declaration = screen.objects("actions").firstOrNull { it.string("name") == action } ?: return
+        applyMutations(declaration)
         val navigation = declaration.optJSONObject("navigation") ?: return
-        when (navigation.string("type")) { "push" -> navigator.navigate(navigation.string("screen")); "pop" -> navigator.pop() }
+        when (navigation.string("type")) {
+            "push" -> {
+                val declared = navigation.optJSONObject("params") ?: JSONObject()
+                val params = JSONObject()
+                for (name in declared.keys()) params.put(name, scopedValue(declared.opt(name)))
+                navigator.navigate(navigation.string("screen"), params)
+            }
+            "pop" -> navigator.pop()
+        }
     }
     if (!visible()) return
     val tokens = RuntimeTokens(bundle.tokens)

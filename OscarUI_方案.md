@@ -93,7 +93,10 @@ body:
 
 actions:
   - name: login
-    steps: [validate, call_api, save_token, navigate]
+    steps: [validate, call_api, persist, navigate]
+    navigation:
+      type: push
+      screen: Dashboard
 ```
 
 设计规则：

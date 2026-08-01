@@ -82,11 +82,13 @@ npm run snapshots
 
 Screenshots are saved under `.aic/snapshots/`.
 
-Compare captured snapshot metadata:
+Compare the iOS and Android screenshots of each screen:
 
 ```sh
 npm run snapshots:diff
 ```
+
+The two platforms capture at different pixel dimensions, so both sides are area-averaged onto a common grid before comparing — the result does not depend on the devices matching. The report gives the share of grid cells that differ and ranks the horizontal bands that differ most, so a truncated or shifted screen points at itself. It reports rather than gates: Material and Cupertino are supposed to look different.
 
 ## Daily Workflow
 
@@ -254,12 +256,38 @@ body:
 
 actions:
   - name: login
-    steps: [validate, call_api, save_token, navigate]
+    steps: [validate, call_api, persist, navigate]
+    navigation:
+      type: push
+      screen: Dashboard
   - name: forgotPassword
-    steps: [navigate]
 ```
 
 IR should reference token names, such as `spacing: normal` and `contentWidth: compact`. Avoid raw numeric values in screen IR.
+
+`steps` documents what an action's hand-written native code does; it generates nothing, so the verbs are a closed set (`validate`, `call_api`, `load`, `persist`, `navigate`, `open_url`, `select`, `share`, `track`, `notify`) and a typo is rejected instead of quietly becoming fiction. Declaring `steps` is optional, but a summary that exists must match the action: `navigate` means this action's own navigation edge, so it belongs there exactly when an edge does, and last. See [docs/examples.md](docs/examples.md#hand-written-native-actions).
+
+A screen that needs to know what was tapped declares `params`, and every `push` edge that opens it supplies exactly those values:
+
+```yaml
+# src/screens/todoDetail.ui.yaml
+screen: TodoDetail
+params:
+  - name: todoTitle
+    type: string
+
+# src/screens/todos.ui.yaml
+actions:
+  - name: openTodo
+    steps: [navigate]
+    navigation:
+      type: push
+      screen: TodoDetail
+      params:
+        todoTitle: item.title
+```
+
+Params are read-only scalars: readable through `bind`, text interpolation, and `visibleWhen`, but never a `textField` target. A value is a literal unless it names something in scope — `item.field` for the list row that triggered the action, or a state/param name on the screen that owns it. See [docs/examples.md](docs/examples.md#passing-values-to-the-screen-you-push).
 
 ## Component References
 

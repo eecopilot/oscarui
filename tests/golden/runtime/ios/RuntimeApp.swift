@@ -13,15 +13,17 @@ struct ParityApp: App {
                 NavigationStack(path: $router.path) {
                     RuntimeScreenView(
                         screenName: store.bundle.entryScreen,
+                        params: [:],
                         bundle: store.bundle,
                         router: router,
                         actions: actions
                     )
                     .id(store.bundle.contentHash)
                     .toolbar(.hidden, for: .navigationBar)
-                    .navigationDestination(for: String.self) { screen in
+                    .navigationDestination(for: RuntimeDestination.self) { destination in
                         RuntimeScreenView(
-                            screenName: screen,
+                            screenName: destination.screen,
+                            params: destination.params,
                             bundle: store.bundle,
                             router: router,
                             actions: actions

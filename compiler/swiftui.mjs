@@ -8,8 +8,9 @@ import {
   componentsByName,
   listItemType,
   propBindingNames,
+  screenBindingNames,
   screenLayout,
-  stateBindingNames,
+  stateDeclarations,
 } from './renderer/ir-utils.mjs';
 
 function rootAlignment(node) {
@@ -39,7 +40,7 @@ function contentWidthModifier(layout, alignment = '.center') {
   return `.frame(maxWidth: Theme.Size.content${pascal(layout.contentWidth)}, alignment: ${alignment})`;
 }
 
-export function emitScreenSwift(ir, components = []) {
+export function emitScreenSwift(ir, components = [], screens = []) {
   const name = ir.screen;
   const lines = [`// ${HEADER}`, 'import SwiftUI', ''];
 
@@ -50,6 +51,11 @@ export function emitScreenSwift(ir, components = []) {
 
   lines.push(`struct ${name}View: View {`);
   lines.push(...emitListStateTypes(ir));
+  // Params come from the navigation edge and never change afterwards, so they
+  // are plain stored properties rather than @State.
+  for (const param of ir.params ?? []) {
+    lines.push(`    let ${param.name}: ${SWIFT_TYPE[param.type]}`);
+  }
   for (const s of ir.state ?? []) {
     if (s.type === 'list') {
       lines.push(`    @State private var ${s.name}: [${listItemType(s)}] = ${emitStateDefault(s)}`);
@@ -64,9 +70,11 @@ export function emitScreenSwift(ir, components = []) {
   const layout = screenLayout(ir);
   const actionsMap = actionsByName(actions);
   const componentsMap = componentsByName(components);
-  const bindings = stateBindingNames(ir);
+  const screensMap = new Map(screens.map(screen => [screen.screen, screen]));
+  const bindings = screenBindingNames(ir);
+  const states = stateDeclarations(ir);
   const body = [];
-  for (const node of ir.body) body.push(...emitNode(node, { isRootContent: false, layout, actions: actionsMap, components: componentsMap, bindings }));
+  for (const node of ir.body) body.push(...emitNode(node, { isRootContent: false, layout, actions: actionsMap, components: componentsMap, screens: screensMap, bindings, states }));
   const content = ir.body.length > 1 ? ['VStack {', ...indent(body, 1), '}'] : body;
   const fallbackAlignment = rootAlignment(ir.body.length === 1 ? ir.body[0] : undefined);
   const alignment = screenAlignment(layout, fallbackAlignment);

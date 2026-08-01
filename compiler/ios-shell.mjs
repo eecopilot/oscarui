@@ -1,9 +1,35 @@
 import { camel, HEADER } from './util.mjs';
+import { SWIFT_TYPE } from './renderer/swift-state.mjs';
+
+// Params ride along as the route's associated values, which keeps them typed and
+// gives each entry on the stack its own copy — pushing the same screen twice with
+// different values behaves correctly.
+function routeCase(ir) {
+  const params = ir.params ?? [];
+  if (!params.length) return `    case ${camel(ir.screen)}`;
+  return `    case ${camel(ir.screen)}(${params.map(param => `${param.name}: ${SWIFT_TYPE[param.type]}`).join(', ')})`;
+}
+
+function destinationCase(ir) {
+  const params = ir.params ?? [];
+  const pattern = params.length ? `(${params.map(param => `let ${param.name}`).join(', ')})` : '';
+  const args = [
+    ...params.map(param => `${param.name}: ${param.name}`),
+    `actions: ${ir.screen}ActionsImpl()`,
+    'router: router',
+  ];
+  return [
+    `                            case .${camel(ir.screen)}${pattern}:`,
+    `                                ${ir.screen}View(${args.join(', ')})`,
+    '                                    .padding(.top, 56)',
+    '                                    .toolbar(.hidden, for: .navigationBar)',
+  ];
+}
 
 export function emitAppSwift(screens, appName = 'OscarUI', config = {}) {
   const entry = screens.find(({ ir }) => ir.entry)?.ir ?? screens[0]?.ir;
   if (!entry) throw new Error('ios shell: at least one screen is required');
-  const routes = screens.map(({ ir }) => ir.screen);
+  const routes = screens.map(({ ir }) => ir);
   const animationsEnabled = config.navigation?.animation !== 'none';
 
   const lines = [
@@ -12,7 +38,7 @@ export function emitAppSwift(screens, appName = 'OscarUI', config = {}) {
     'import Combine',
     '',
     'enum OscarRoute: Hashable {',
-    ...routes.map(screen => `    case ${camel(screen)}`),
+    ...routes.map(routeCase),
     '}',
     '',
     '@MainActor',
@@ -51,7 +77,7 @@ export function emitAppSwift(screens, appName = 'OscarUI', config = {}) {
     '                        .toolbar(.hidden, for: .navigationBar)',
     '                        .navigationDestination(for: OscarRoute.self) { route in',
     '                            switch route {',
-    ...routes.map(screen => `                            case .${camel(screen)}:\n                                ${screen}View(actions: ${screen}ActionsImpl(), router: router)\n                                    .padding(.top, 56)\n                                    .toolbar(.hidden, for: .navigationBar)`).flatMap(value => value.split('\n')),
+    ...routes.flatMap(destinationCase),
     '                            }',
     '                        }',
     '                }',

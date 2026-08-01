@@ -5,7 +5,7 @@ import Combine
 enum OscarRoute: Hashable {
     case dashboard
     case login
-    case showcase
+    case showcase(projectName: String, platform: String, rank: Int, highlighted: Bool)
 }
 
 @MainActor
@@ -52,8 +52,8 @@ struct ParityApp: App {
                                 LoginView(actions: LoginActionsImpl(), router: router)
                                     .padding(.top, 56)
                                     .toolbar(.hidden, for: .navigationBar)
-                            case .showcase:
-                                ShowcaseView(actions: ShowcaseActionsImpl(), router: router)
+                            case .showcase(let projectName, let platform, let rank, let highlighted):
+                                ShowcaseView(projectName: projectName, platform: platform, rank: rank, highlighted: highlighted, actions: ShowcaseActionsImpl(), router: router)
                                     .padding(.top, 56)
                                     .toolbar(.hidden, for: .navigationBar)
                             }

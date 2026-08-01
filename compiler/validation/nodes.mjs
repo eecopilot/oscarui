@@ -4,7 +4,10 @@ import { parseTextTemplate } from '../renderer/interpolation.mjs';
 export function nodeSemanticProblems(ir, tokens, componentsByName) {
   const errors = [];
   const stateNames = new Map((ir.state ?? []).map(s => [s.name, s]));
-  const propNames = new Map((ir.props ?? []).map(p => [p.name, p]));
+  // Screen params are read-only scalars handed over by a navigation edge, so
+  // every reference check treats them as props: readable everywhere a prop is,
+  // but never a `textField`/`list` bind target, which resolve against state.
+  const propNames = new Map([...(ir.props ?? []), ...(ir.params ?? [])].map(p => [p.name, p]));
   const actionNames = new Set((ir.actions ?? []).map(a => a.name));
 
   function checkCondition(node, add) {

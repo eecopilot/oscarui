@@ -16,6 +16,19 @@ state:
   - name: screenCount
     type: int
     default: 2
+  - name: draftName
+    type: string
+  - name: queue
+    type: list
+    item:
+      fields:
+        - name: label
+          type: string
+        - name: done
+          type: bool
+    default:
+      - label: Wire the runtime interpreters
+        done: false
   - name: projects
     type: list
     item:
@@ -24,11 +37,15 @@ state:
           type: string
         - name: platform
           type: string
+        - name: order
+          type: int
     default:
       - name: Login screen
         platform: SwiftUI / Compose
+        order: 1
       - name: Phase 2 shell
         platform: Navigation + lists
+        order: 2
 
 body:
   - type: column
@@ -60,6 +77,44 @@ body:
         role: secondary
         label: Open renderer showcase
         action: openShowcase
+      # Mutations outside any list: append a row built from a textField, clear
+      # the field, and flip a bool that a visibleWhen watches.
+      - type: textField
+        bind: draftName
+        placeholder: Queue an item
+      - type: row
+        spacing: tight
+        align: center
+        children:
+          - type: button
+            role: ghost
+            label: Queue it
+            action: addToQueue
+          - type: button
+            role: ghost
+            label: Toggle notice
+            action: toggleNotice
+      # Mutations from inside a list: both actions rewrite the row they fired
+      # from, identified by the row identity the renderers assign.
+      - type: list
+        bind: queue
+        itemTemplate:
+          - type: row
+            spacing: tight
+            align: center
+            children:
+              - type: text
+                role: body
+                bind: item.label
+              - type: spacer
+              - type: button
+                role: ghost
+                label: Done
+                action: finishQueued
+              - type: button
+                role: ghost
+                label: Drop
+                action: dropQueued
       - use: component
         path: ../components/projectCard.ui.yaml
         for: project in projects
@@ -68,10 +123,54 @@ body:
         onSelect: selectProject
 
 actions:
+  # append + set: the new row is built from state, then the field is cleared.
+  - name: addToQueue
+    mutations:
+      - type: append
+        list: queue
+        values:
+          label: draftName
+          done: false
+      - type: set
+        state: draftName
+        value: ""
+  - name: toggleNotice
+    mutations:
+      - type: toggle
+        state: isEmpty
+  # update/remove target the row that triggered them, so both actions may only
+  # be reachable from inside queue's itemTemplate.
+  - name: finishQueued
+    mutations:
+      - type: update
+        list: queue
+        values:
+          done: true
+          label: item.label
+  - name: dropQueued
+    mutations:
+      - type: remove
+        list: queue
+  # Params from outside a list: two state references and two literals.
   - name: openShowcase
     steps: [navigate]
     navigation:
       type: push
       screen: Showcase
+      params:
+        projectName: release
+        platform: All platforms
+        rank: screenCount
+        highlighted: true
+  # Params from inside a list itemTemplate: the tapped row decides the values.
+  # `platform` carries a slash, which has to survive Android route encoding.
   - name: selectProject
-    steps: [select]
+    steps: [select, navigate]
+    navigation:
+      type: push
+      screen: Showcase
+      params:
+        projectName: item.name
+        platform: item.platform
+        rank: item.order
+        highlighted: false

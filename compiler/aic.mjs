@@ -17,7 +17,7 @@ import { appConfigProblems, loadAppConfig } from './app-config.mjs';
 import { componentRefProblems } from './ir-normalize.mjs';
 import { semanticCheck, themeProblems } from './ir-semantics.mjs';
 import { validatePlugins } from './plugin-validator.mjs';
-import { createSchemaValidators } from './schema-validators.mjs';
+import { createSchemaValidators, schemaErrorMessage } from './schema-validators.mjs';
 import { loadComponents, loadScreens, loadTokens } from './source-loader.mjs';
 import { buildRuntime as emitRuntimeBuild } from './runtime/build.mjs';
 import { runtimeCompatibilityProblems } from './runtime/validation.mjs';
@@ -62,7 +62,7 @@ function validate() {
   const appConfigErrors = [];
   if (!validateAppConfigSchema(appConfig)) {
     for (const e of validateAppConfigSchema.errors)
-      appConfigErrors.push(`${e.instancePath || '/'}: ${e.message}`);
+      appConfigErrors.push(`${e.instancePath || '/'}: ${schemaErrorMessage(e)}`);
   } else {
     appConfigErrors.push(...appConfigProblems(appConfig, ROOT));
   }
@@ -79,7 +79,10 @@ function validate() {
   }
   const screenFilesByName = new Map();
   const componentFilesByName = new Map();
-  const allScreenNames = new Set(screens.map(({ ir }) => ir.screen).filter(Boolean));
+  // Navigation params are validated across screens — an edge on one screen must
+  // match the param declaration on another — so the whole IR is needed, not just
+  // the name.
+  const screensByName = new Map(screens.filter(({ ir }) => ir.screen).map(({ ir }) => [ir.screen, ir]));
   const allComponentNames = new Set(components.map(({ ir }) => ir.component).filter(Boolean));
   const componentsByName = new Map(components.map(({ ir }) => [ir.component, ir]));
   const entryScreens = screens.filter(({ ir }) => ir.entry);
@@ -91,7 +94,7 @@ function validate() {
     const problems = [];
     if (!validateSchema(raw)) {
       for (const e of validateSchema.errors)
-        problems.push(`${e.instancePath || '/'}: ${e.message}`);
+        problems.push(`${e.instancePath || '/'}: ${schemaErrorMessage(e)}`);
     } else {
       problems.push(...componentRefProblems(raw, ROOT, sourceFile, SRC_ROOT));
       if (screenFilesByName.has(ir.screen)) {
@@ -100,7 +103,7 @@ function validate() {
         screenFilesByName.set(ir.screen, file);
       }
       if ((ir.props ?? []).length) problems.push('screen cannot declare props; use state instead');
-      problems.push(...semanticCheck(ir, tokens, allScreenNames, allComponentNames, componentsByName, NATIVE_DIR));
+      problems.push(...semanticCheck(ir, tokens, screensByName, allComponentNames, componentsByName, NATIVE_DIR));
     }
     if (problems.length) {
       failed = true;
@@ -113,7 +116,7 @@ function validate() {
     const problems = [];
     if (!validateSchema(raw)) {
       for (const e of validateSchema.errors)
-        problems.push(`${e.instancePath || '/'}: ${e.message}`);
+        problems.push(`${e.instancePath || '/'}: ${schemaErrorMessage(e)}`);
     } else {
       problems.push(...componentRefProblems(raw, ROOT, sourceFile, SRC_ROOT));
       if (componentFilesByName.has(ir.component)) {
@@ -123,8 +126,9 @@ function validate() {
       }
       if (ir.entry) problems.push('component cannot declare entry');
       if ((ir.state ?? []).length) problems.push('component cannot declare state; use props instead');
+      if ((ir.params ?? []).length) problems.push('component cannot declare params; use props instead');
       if ((ir.actions ?? []).length) problems.push('component cannot declare actions; use action props instead');
-      problems.push(...semanticCheck(ir, tokens, allScreenNames, allComponentNames, componentsByName, NATIVE_DIR));
+      problems.push(...semanticCheck(ir, tokens, screensByName, allComponentNames, componentsByName, NATIVE_DIR));
     }
     if (problems.length) {
       failed = true;
@@ -164,8 +168,8 @@ function build() {
   }
 
   for (const { ir } of screens) {
-    fs.writeFileSync(path.join(iosDir, `${ir.screen}View.swift`), emitScreenSwift(ir, components.map(({ ir }) => ir)));
-    fs.writeFileSync(path.join(androidDir, `${ir.screen}Screen.kt`), emitScreenKotlin(ir, components.map(({ ir }) => ir)));
+    fs.writeFileSync(path.join(iosDir, `${ir.screen}View.swift`), emitScreenSwift(ir, components.map(({ ir }) => ir), screens.map(({ ir }) => ir)));
+    fs.writeFileSync(path.join(androidDir, `${ir.screen}Screen.kt`), emitScreenKotlin(ir, components.map(({ ir }) => ir), screens.map(({ ir }) => ir)));
     console.log(`→ generated/ios/${ir.screen}View.swift`);
     console.log(`→ generated/android/${ir.screen}Screen.kt`);
   }

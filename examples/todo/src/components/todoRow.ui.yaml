@@ -7,9 +7,31 @@ props:
     type: string
   - name: onOpen
     type: action
+  - name: onComplete
+    type: action
+  - name: onDelete
+    type: action
 
+# 一行 = 可点开的 listRow + 两个直接改列表的按钮。三个 action 都是 prop,
+# 由 Todos 屏幕在 itemTemplate 里绑到自己的 action 上,所以组件本身不持有
+# 任何状态,mutation 全部发生在拥有 todos 的那一屏。
 body:
-  - type: listRow
-    titleBind: title
-    subtitleBind: status
-    action: onOpen
+  - type: column
+    spacing: none
+    children:
+      - type: listRow
+        titleBind: title
+        subtitleBind: status
+        action: onOpen
+      - type: row
+        spacing: tight
+        align: center
+        children:
+          - type: button
+            role: ghost
+            label: Done
+            action: onComplete
+          - type: button
+            role: ghost
+            label: Delete
+            action: onDelete

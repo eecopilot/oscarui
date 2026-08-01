@@ -36,15 +36,17 @@ struct ${appName}: App {
                 NavigationStack(path: $router.path) {
                     RuntimeScreenView(
                         screenName: store.bundle.entryScreen,
+                        params: [:],
                         bundle: store.bundle,
                         router: router,
                         actions: actions
                     )
                     .id(store.bundle.contentHash)
                     .toolbar(.hidden, for: .navigationBar)
-                    .navigationDestination(for: String.self) { screen in
+                    .navigationDestination(for: RuntimeDestination.self) { destination in
                         RuntimeScreenView(
-                            screenName: screen,
+                            screenName: destination.screen,
+                            params: destination.params,
                             bundle: store.bundle,
                             router: router,
                             actions: actions
@@ -95,7 +97,7 @@ enum RuntimeBundleError: Error, LocalizedError {
 
 struct RuntimeBundle {
     static let runtimeAPI = 1
-    static let schemaVersion = 1
+    static let schemaVersion = 2
 
     let contentHash: String
     let manifest: RuntimeJSON
@@ -204,10 +206,18 @@ struct RuntimeBundleLoader {
     }
 }
 
+// A pushed screen plus the params the navigation edge resolved for it. Carrying
+// the values on the stack entry means pushing one screen twice with different
+// params behaves correctly.
+struct RuntimeDestination: Hashable {
+    let screen: String
+    let params: [String: RuntimeScalar]
+}
+
 @MainActor
 final class RuntimeRouter: ObservableObject {
-    @Published var path: [String] = []
-    func push(_ screen: String, animated: Bool) { update(animated: animated) { path.append(screen) } }
+    @Published var path: [RuntimeDestination] = []
+    func push(_ destination: RuntimeDestination, animated: Bool) { update(animated: animated) { path.append(destination) } }
     func pop(animated: Bool) { update(animated: animated) { if !path.isEmpty { path.removeLast() } } }
 
     private func update(animated: Bool, _ change: () -> Void) {
@@ -221,7 +231,7 @@ final class RuntimeRouter: ObservableObject {
     }
 }
 
-enum RuntimeScalar: Equatable {
+enum RuntimeScalar: Hashable {
     case string(String), bool(Bool), int(Int), double(Double)
 
     init(_ value: Any?) {
@@ -254,23 +264,43 @@ enum RuntimeScalar: Equatable {
 @MainActor
 final class RuntimeScreenState: ObservableObject {
     @Published var values: [String: RuntimeScalar]
-    let lists: [String: [[String: RuntimeScalar]]]
+    // Mutations rewrite lists, so this is observable state rather than the
+    // constant it used to be.
+    @Published var lists: [String: [[String: RuntimeScalar]]]
 
-    init(screen: RuntimeJSON) {
+    init(screen: RuntimeJSON, params: [String: RuntimeScalar]) {
         var scalarValues: [String: RuntimeScalar] = [:]
         var listValues: [String: [[String: RuntimeScalar]]] = [:]
         for state in screen["state"] as? [RuntimeJSON] ?? [] {
             guard let name = state["name"] as? String, let type = state["type"] as? String else { continue }
             if type == "list" {
-                listValues[name] = (state["default"] as? [RuntimeJSON] ?? []).map { row in
-                    Dictionary(uniqueKeysWithValues: row.map { ($0.key, RuntimeScalar($0.value)) })
+                // Every row carries the same synthetic identity Compile Mode
+                // assigns, because remove/update match the triggering row on it.
+                listValues[name] = (state["default"] as? [RuntimeJSON] ?? []).enumerated().map { index, row in
+                    var mapped = Dictionary(uniqueKeysWithValues: row.map { ($0.key, RuntimeScalar($0.value)) })
+                    mapped["id"] = .int(index)
+                    return mapped
                 }
             } else {
                 scalarValues[name] = RuntimeScalar(state["default"])
             }
         }
+        // Params read exactly like state, and validation guarantees no param
+        // shadows a state name, so seeding them here makes every binding, text
+        // template, and condition resolve without a second lookup path.
+        for (name, value) in params { scalarValues[name] = value }
         values = scalarValues
         lists = listValues
+    }
+
+    // Ids are never reused, so a row removed while another is appended cannot
+    // hand its identity to the newcomer.
+    func nextId(_ list: String) -> Int {
+        let ids = (lists[list] ?? []).compactMap { row -> Int? in
+            if case .int(let value) = row["id"] { return value }
+            return nil
+        }
+        return (ids.max() ?? -1) + 1
     }
 
     func binding(_ name: String) -> Binding<String> {
@@ -294,12 +324,12 @@ struct RuntimeScreenView: View {
     let actions: RuntimeNativeActions
     @StateObject private var state: RuntimeScreenState
 
-    init(screenName: String, bundle: RuntimeBundle, router: RuntimeRouter, actions: RuntimeNativeActions) {
+    init(screenName: String, params: [String: RuntimeScalar], bundle: RuntimeBundle, router: RuntimeRouter, actions: RuntimeNativeActions) {
         self.screenName = screenName
         self.bundle = bundle
         self.router = router
         self.actions = actions
-        _state = StateObject(wrappedValue: RuntimeScreenState(screen: bundle.screen(screenName) ?? [:]))
+        _state = StateObject(wrappedValue: RuntimeScreenState(screen: bundle.screen(screenName) ?? [:], params: params))
     }
 
     var body: some View {
@@ -386,6 +416,49 @@ struct RuntimeNodeView: View {
         return context.props[binding] ?? state.values[binding] ?? .string("")
     }
 
+    // Mirrors navigationParamValue in compiler/renderer/ir-utils.mjs: a value is
+    // a literal unless it names something in scope. Navigation params and
+    // mutation values both resolve this way.
+    private func scopedValue(_ value: Any?) -> RuntimeScalar {
+        if let name = value as? String {
+            if name.hasPrefix("item.") { return context.item[String(name.dropFirst(5))] ?? .string("") }
+            if let found = context.props[name] ?? state.values[name] { return found }
+        }
+        return RuntimeScalar(value)
+    }
+
+    // Mirrors actionLines in compiler/renderer/swift-expressions.mjs, including
+    // the order: native steps, then these in declaration order, then navigation.
+    private func applyMutations(_ declaration: RuntimeJSON) {
+        for mutation in declaration["mutations"] as? [RuntimeJSON] ?? [] {
+            switch mutation["type"] as? String {
+            case "set":
+                guard let name = mutation["state"] as? String else { continue }
+                state.values[name] = scopedValue(mutation["value"])
+            case "toggle":
+                guard let name = mutation["state"] as? String else { continue }
+                state.values[name] = .bool(!(state.values[name]?.truthy ?? false))
+            case "append":
+                guard let name = mutation["list"] as? String else { continue }
+                var row: [String: RuntimeScalar] = ["id": .int(state.nextId(name))]
+                for (field, value) in mutation["values"] as? RuntimeJSON ?? [:] { row[field] = scopedValue(value) }
+                state.lists[name, default: []].append(row)
+            case "remove":
+                guard let name = mutation["list"] as? String, let identity = context.item["id"] else { continue }
+                state.lists[name]?.removeAll { $0["id"] == identity }
+            case "update":
+                guard let name = mutation["list"] as? String, let identity = context.item["id"],
+                      var rows = state.lists[name] else { continue }
+                for index in rows.indices where rows[index]["id"] == identity {
+                    for (field, value) in mutation["values"] as? RuntimeJSON ?? [:] { rows[index][field] = scopedValue(value) }
+                }
+                state.lists[name] = rows
+            default:
+                continue
+            }
+        }
+    }
+
     private func perform(_ requested: String) {
         var action = requested
         var seen = Set<String>()
@@ -393,10 +466,16 @@ struct RuntimeNodeView: View {
             seen.insert(action); action = mapped
         }
         actions.invoke(screen: screenName, action: action)
-        guard let declaration = (screen["actions"] as? [RuntimeJSON] ?? []).first(where: { $0["name"] as? String == action }),
-              let navigation = declaration["navigation"] as? RuntimeJSON,
+        guard let declaration = (screen["actions"] as? [RuntimeJSON] ?? []).first(where: { $0["name"] as? String == action })
+        else { return }
+        applyMutations(declaration)
+        guard let navigation = declaration["navigation"] as? RuntimeJSON,
               let kind = navigation["type"] as? String else { return }
-        if kind == "push", let target = navigation["screen"] as? String { router.push(target, animated: bundle.navigationAnimationsEnabled) }
+        if kind == "push", let target = navigation["screen"] as? String {
+            var params: [String: RuntimeScalar] = [:]
+            for (name, value) in navigation["params"] as? RuntimeJSON ?? [:] { params[name] = scopedValue(value) }
+            router.push(RuntimeDestination(screen: target, params: params), animated: bundle.navigationAnimationsEnabled)
+        }
         if kind == "pop" { router.pop(animated: bundle.navigationAnimationsEnabled) }
     }
 

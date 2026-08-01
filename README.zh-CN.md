@@ -82,11 +82,13 @@ npm run snapshots
 
 截图会保存到 `.aic/snapshots/`。
 
-比较已保存截图的基础元数据：
+比较同一屏幕的 iOS 与 Android 截图：
 
 ```sh
 npm run snapshots:diff
 ```
+
+两端截图的像素尺寸本来就不同，所以先把两边面积平均到同一张网格上再比，结果不依赖设备尺寸一致。报告给出网格中有多少比例的格子不同，并按差异大小排出最热的几条横向色带——截断或错位会自己指出位置。它只报告不拦截：Material 和 Cupertino 本来就该长得不一样。
 
 ## 日常工作流
 
@@ -254,12 +256,38 @@ body:
 
 actions:
   - name: login
-    steps: [validate, call_api, save_token, navigate]
+    steps: [validate, call_api, persist, navigate]
+    navigation:
+      type: push
+      screen: Dashboard
   - name: forgotPassword
-    steps: [navigate]
 ```
 
 IR 里应引用 token 名，比如 `spacing: normal`、`contentWidth: compact`，不要写裸数值。
+
+`steps` 描述的是这个 action 手写原生实现干了什么；它不生成任何代码，所以动词是闭集（`validate`、`call_api`、`load`、`persist`、`navigate`、`open_url`、`select`、`share`、`track`、`notify`），拼错会被 validate 拦下，而不是悄悄变成一句假话。`steps` 可以不写，但写了就必须与 action 本身一致：`navigate` 专指这个 action 自己的 navigation 边，因此有边才能写、有边就得写，且必须是最后一步。详见 [docs/examples.md](docs/examples.md#hand-written-native-actions)。
+
+需要知道"点了哪一项"的屏幕用 `params` 声明入参，每条 push 边都必须精确传齐：
+
+```yaml
+# src/screens/todoDetail.ui.yaml
+screen: TodoDetail
+params:
+  - name: todoTitle
+    type: string
+
+# src/screens/todos.ui.yaml
+actions:
+  - name: openTodo
+    steps: [navigate]
+    navigation:
+      type: push
+      screen: TodoDetail
+      params:
+        todoTitle: item.title
+```
+
+入参是只读标量：可以被 `bind`、文本插值和 `visibleWhen` 读取，但不能作为 `textField` 的绑定目标。取值规则与组件 prop 一致——除非它命中作用域里的名字（列表行的 `item.field`、或所在屏幕的 state/param 名），否则按字面量处理。详见 [docs/examples.md](docs/examples.md#passing-values-to-the-screen-you-push)。
 
 ## 组件引用
 

@@ -2,23 +2,38 @@
 import SwiftUI
 
 protocol DashboardActions {
+    func addToQueue()
+    func toggleNotice()
+    func finishQueued()
+    func dropQueued()
     func openShowcase()
     func selectProject()
 }
 
 struct DashboardView: View {
+    struct QueueItem: Identifiable, Hashable {
+        let id: Int
+        var label: String
+        var done: Bool
+    }
+
     struct ProjectsItem: Identifiable, Hashable {
         let id: Int
-        let name: String
-        let platform: String
+        var name: String
+        var platform: String
+        var order: Int
     }
 
     @State private var isEmpty: Bool = false
     @State private var release: String = "Phase 4"
     @State private var screenCount: Int = 2
+    @State private var draftName: String = ""
+    @State private var queue: [QueueItem] = [
+        QueueItem(id: 0, label: "Wire the runtime interpreters", done: false)
+    ]
     @State private var projects: [ProjectsItem] = [
-        ProjectsItem(id: 0, name: "Login screen", platform: "SwiftUI / Compose"),
-        ProjectsItem(id: 1, name: "Phase 2 shell", platform: "Navigation + lists")
+        ProjectsItem(id: 0, name: "Login screen", platform: "SwiftUI / Compose", order: 1),
+        ProjectsItem(id: 1, name: "Phase 2 shell", platform: "Navigation + lists", order: 2)
     ]
     let actions: DashboardActions
     @ObservedObject var router: OscarRouter
@@ -45,7 +60,7 @@ struct DashboardView: View {
                     }
                     Button {
                         actions.openShowcase()
-                        router.push(.showcase)
+                        router.push(.showcase(projectName: release, platform: "All platforms", rank: screenCount, highlighted: true))
                     } label: {
                         Text("Open renderer showcase")
                             .font(Theme.Typography.body)
@@ -57,12 +72,80 @@ struct DashboardView: View {
                     .foregroundStyle(Theme.Colors.primary)
                     .background(Theme.Colors.fieldBackground, in: RoundedRectangle(cornerRadius: Theme.Radius.large))
                     .overlay(RoundedRectangle(cornerRadius: Theme.Radius.large).stroke(Theme.Colors.border, lineWidth: Theme.Size.borderWidth))
+                    TextField("", text: $draftName, prompt: Text("Queue an item").foregroundColor(Theme.Colors.placeholder))
+                        .font(Theme.Typography.body)
+                        .foregroundStyle(Theme.Colors.textPrimary)
+                        .padding(.horizontal, Theme.Spacing.normal)
+                        .frame(height: Theme.Size.controlHeight)
+                        .background(Theme.Colors.fieldBackground, in: RoundedRectangle(cornerRadius: Theme.Radius.normal))
+                        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.normal).stroke(Theme.Colors.border, lineWidth: Theme.Size.borderWidth))
+                    HStack(alignment: .center, spacing: Theme.Spacing.tight) {
+                        Button {
+                            actions.addToQueue()
+                            queue.append(QueueItem(id: (queue.map(\.id).max() ?? -1) + 1, label: draftName, done: false))
+                            draftName = ""
+                        } label: {
+                            Text("Queue it")
+                                .font(Theme.Typography.body)
+                                .frame(minWidth: Theme.Size.buttonMinWidth)
+                                .frame(height: Theme.Size.controlHeight)
+                                .padding(.horizontal, Theme.Spacing.normal)
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(Theme.Colors.primary)
+                        Button {
+                            actions.toggleNotice()
+                            isEmpty.toggle()
+                        } label: {
+                            Text("Toggle notice")
+                                .font(Theme.Typography.body)
+                                .frame(minWidth: Theme.Size.buttonMinWidth)
+                                .frame(height: Theme.Size.controlHeight)
+                                .padding(.horizontal, Theme.Spacing.normal)
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(Theme.Colors.primary)
+                    }
+                    VStack(alignment: .leading, spacing: Theme.Spacing.normal) {
+                        ForEach(queue) { item in
+                            HStack(alignment: .center, spacing: Theme.Spacing.tight) {
+                                Text(item.label)
+                                    .font(Theme.Typography.body)
+                                    .foregroundStyle(Theme.Colors.textPrimary)
+                                Spacer()
+                                Button {
+                                    actions.finishQueued()
+                                    if let index = queue.firstIndex(where: { $0.id == item.id }) { queue[index].done = true; queue[index].label = item.label }
+                                } label: {
+                                    Text("Done")
+                                        .font(Theme.Typography.body)
+                                        .frame(minWidth: Theme.Size.buttonMinWidth)
+                                        .frame(height: Theme.Size.controlHeight)
+                                        .padding(.horizontal, Theme.Spacing.normal)
+                                }
+                                .buttonStyle(.plain)
+                                .foregroundStyle(Theme.Colors.primary)
+                                Button {
+                                    actions.dropQueued()
+                                    queue.removeAll { $0.id == item.id }
+                                } label: {
+                                    Text("Drop")
+                                        .font(Theme.Typography.body)
+                                        .frame(minWidth: Theme.Size.buttonMinWidth)
+                                        .frame(height: Theme.Size.controlHeight)
+                                        .padding(.horizontal, Theme.Spacing.normal)
+                                }
+                                .buttonStyle(.plain)
+                                .foregroundStyle(Theme.Colors.primary)
+                            }
+                        }
+                    }
                     VStack(alignment: .leading, spacing: 0) {
                         ForEach(projects) { item in
                             ProjectCardView(
                                 title: item.name,
                                 subtitle: item.platform,
-                                onSelect: { actions.selectProject() }
+                                onSelect: { actions.selectProject(); router.push(.showcase(projectName: item.name, platform: item.platform, rank: item.order, highlighted: false)) }
                             )
                             if item.id != projects.last?.id {
                                 Divider()

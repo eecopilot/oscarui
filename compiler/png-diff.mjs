@@ -100,3 +100,97 @@ export function comparePngFiles(expectedFile, actualFile, channelTolerance = 8) 
     meanChannelDelta: totalDelta / (pixelCount * 4),
   };
 }
+
+// Area-average the image down to a fixed grid. Every source pixel lands in
+// exactly one cell, so this is a box filter: cheap, and it averages away the
+// per-pixel noise (antialiasing, hinting, 1px rounding) that two different
+// rendering stacks will always disagree about, while preserving where content
+// actually sits on the canvas.
+function toGrid({ width, height, rgba }, columns, rows) {
+  const cells = new Float64Array(columns * rows * 4);
+  const counts = new Float64Array(columns * rows);
+  for (let y = 0; y < height; y += 1) {
+    const row = Math.min(rows - 1, Math.floor((y * rows) / height));
+    for (let x = 0; x < width; x += 1) {
+      const column = Math.min(columns - 1, Math.floor((x * columns) / width));
+      const cell = (row * columns + column) * 4;
+      const pixel = (y * width + x) * 4;
+      cells[cell] += rgba[pixel];
+      cells[cell + 1] += rgba[pixel + 1];
+      cells[cell + 2] += rgba[pixel + 2];
+      cells[cell + 3] += rgba[pixel + 3];
+      counts[row * columns + column] += 1;
+    }
+  }
+  for (let cell = 0; cell < columns * rows; cell += 1) {
+    const count = counts[cell] || 1;
+    for (let channel = 0; channel < 4; channel += 1) cells[cell * 4 + channel] /= count;
+  }
+  return cells;
+}
+
+// Resolution-independent comparison, for pairs that cannot share a canvas —
+// iOS and Android screenshots come off devices with different pixel dimensions,
+// so comparePngFiles would report "different canvas, 100% differs" for every
+// pair and say nothing about the rendering. Normalizing both sides to the same
+// grid asks the question that is actually meaningful across platforms: is the
+// same content in the same place, in the same colors?
+//
+// Aspect ratio is reported rather than corrected. Normalizing stretches each
+// image to the grid, so comparing two different shapes silently compares
+// distorted content; the caller needs to know when that is happening.
+//
+// One constraint: each cell needs enough source pixels to average over. At
+// screenshot scale this is never close — a 1080x2400 capture gives 45x50 pixels
+// per cell, and an identical scene at 1206x2622 compares byte-for-equal. Below
+// roughly ten pixels per cell, quantization at a content edge lands in
+// different cells on each side and reads as a difference that is not there.
+export function comparePngGrid(fileA, fileB, { columns = 24, rows = 48, channelTolerance = 12 } = {}) {
+  const a = decodePng(fileA);
+  const b = decodePng(fileB);
+  const gridA = toGrid(a, columns, rows);
+  const gridB = toGrid(b, columns, rows);
+
+  let changedCells = 0;
+  let totalDelta = 0;
+  const bandDeltas = new Array(rows).fill(0);
+  for (let cell = 0; cell < columns * rows; cell += 1) {
+    let changed = false;
+    let cellDelta = 0;
+    for (let channel = 0; channel < 4; channel += 1) {
+      const delta = Math.abs(gridA[cell * 4 + channel] - gridB[cell * 4 + channel]);
+      cellDelta += delta;
+      if (delta > channelTolerance) changed = true;
+    }
+    totalDelta += cellDelta;
+    bandDeltas[Math.floor(cell / columns)] += cellDelta / 4;
+    if (changed) changedCells += 1;
+  }
+
+  const aspectA = a.width / a.height;
+  const aspectB = b.width / b.height;
+  // Rank horizontal bands so the report can point at *where* the two differ —
+  // a truncated or shifted screen shows up as a few very hot bands rather than
+  // an evenly raised number.
+  const bands = bandDeltas
+    .map((delta, row) => ({
+      row,
+      meanChannelDelta: delta / columns,
+      fromTop: row / rows,
+      toTop: (row + 1) / rows,
+    }))
+    .sort((left, right) => right.meanChannelDelta - left.meanChannelDelta);
+
+  return {
+    columns,
+    rows,
+    sizeA: { width: a.width, height: a.height },
+    sizeB: { width: b.width, height: b.height },
+    aspectA,
+    aspectB,
+    aspectDelta: Math.abs(aspectA - aspectB) / Math.max(aspectA, aspectB),
+    cellDiffRatio: changedCells / (columns * rows),
+    meanChannelDelta: totalDelta / (columns * rows * 4),
+    worstBands: bands.slice(0, 3),
+  };
+}

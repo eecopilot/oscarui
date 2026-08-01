@@ -260,12 +260,51 @@ export function emitLaunchDrawable() {
 `;
 }
 
+const KT_PARAM_ACCESSOR = { string: 'oscarString', bool: 'oscarBool', int: 'oscarInt', double: 'oscarDouble' };
+
+// Screen invocation, reading each declared param off the JSON object the route
+// carried. `source` is the expression holding that object at the call site.
+function screenCall(ir, source, indentation) {
+  const params = ir.params ?? [];
+  const call = `${ir.screen}Screen(actions = ${ir.screen}ActionsImpl(), navigator = navigator)`;
+  if (!params.length) return [`${indentation}${call}`];
+  const args = [
+    ...params.map(param => `${param.name} = ${source}.${KT_PARAM_ACCESSOR[param.type]}("${param.name}")`),
+    `actions = ${ir.screen}ActionsImpl()`,
+    'navigator = navigator',
+  ];
+  return [
+    `${indentation}${ir.screen}Screen(`,
+    ...args.map(arg => `${indentation}    ${arg},`),
+    `${indentation})`,
+  ];
+}
+
 export function emitMainActivity(entryScreen, screens, config = {}) {
   const animationsEnabled = config.navigation?.animation !== 'none';
+  const routeCases = screens.flatMap(ir => (ir.params ?? []).length
+    ? [
+        `                    composable("${ir.screen}/{oscarParams}") { entry ->`,
+        '                        val params = oscarParams(entry.arguments?.getString("oscarParams"))',
+        ...screenCall(ir, 'params', ' '.repeat(24)),
+        '                    }',
+      ]
+    : [
+        `                    composable("${ir.screen}") {`,
+        ...screenCall(ir, 'params', ' '.repeat(24)),
+        '                    }',
+      ]);
+  const staticCases = screens.flatMap(ir => (ir.params ?? []).length
+    ? [
+        `                        "${ir.screen}" ->`,
+        ...screenCall(ir, 'destination.params', ' '.repeat(28)),
+      ]
+    : [`                        "${ir.screen}" -> ${ir.screen}Screen(actions = ${ir.screen}ActionsImpl(), navigator = navigator)`]);
   const lines = [
     'package app.generated',
     '',
     'import android.os.Bundle',
+    'import android.util.Base64',
     'import androidx.activity.ComponentActivity',
     'import androidx.activity.compose.setContent',
     'import androidx.compose.foundation.background',
@@ -289,6 +328,7 @@ export function emitMainActivity(entryScreen, screens, config = {}) {
     'import androidx.navigation.compose.currentBackStackEntryAsState',
     'import androidx.navigation.compose.rememberNavController',
     'import androidx.navigation.NavHostController',
+    'import org.json.JSONObject',
     '',
     'class MainActivity : ComponentActivity() {',
     '    override fun onCreate(savedInstanceState: Bundle?) {',
@@ -300,21 +340,42 @@ export function emitMainActivity(entryScreen, screens, config = {}) {
     '}',
     '',
     'interface OscarNavigator {',
-    '    fun navigate(screen: String)',
+    '    fun navigate(screen: String, params: Map<String, Any?> = emptyMap())',
     '    fun pop()',
     '}',
     '',
+    '// Params ride inside the route so every back stack entry keeps its own copy',
+    '// and survives restoration. Base64url keeps the payload free of characters',
+    '// that route matching would otherwise have to escape.',
+    'private fun oscarParamsRoute(screen: String, params: Map<String, Any?>): String =',
+    '    if (params.isEmpty()) screen',
+    '    else screen + "/" + Base64.encodeToString(',
+    '        JSONObject(params).toString().toByteArray(),',
+    '        Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING',
+    '    )',
+    '',
+    'private fun oscarParams(encoded: String?): JSONObject =',
+    '    if (encoded.isNullOrEmpty()) JSONObject()',
+    '    else JSONObject(String(Base64.decode(encoded, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)))',
+    '',
+    'private fun JSONObject.oscarString(name: String): String = optString(name, "")',
+    'private fun JSONObject.oscarInt(name: String): Int = optInt(name, 0)',
+    'private fun JSONObject.oscarDouble(name: String): Double = optDouble(name, 0.0)',
+    'private fun JSONObject.oscarBool(name: String): Boolean = optBoolean(name, false)',
+    '',
     ...(animationsEnabled ? [
       'private class OscarNavControllerNavigator(private val navController: NavHostController) : OscarNavigator {',
-      '    override fun navigate(screen: String) { navController.navigate(screen) }',
+      '    override fun navigate(screen: String, params: Map<String, Any?>) { navController.navigate(oscarParamsRoute(screen, params)) }',
       '    override fun pop() { navController.popBackStack() }',
       '}',
       '',
     ] : [
+      'private data class OscarDestination(val screen: String, val params: JSONObject = JSONObject())',
+      '',
       'private class OscarStateNavigator(startDestination: String) : OscarNavigator {',
-      '    private val path = mutableStateListOf(startDestination)',
-      '    val currentRoute: String get() = path.last()',
-      '    override fun navigate(screen: String) { path.add(screen) }',
+      '    private val path = mutableStateListOf(OscarDestination(startDestination))',
+      '    val current: OscarDestination get() = path.last()',
+      '    override fun navigate(screen: String, params: Map<String, Any?>) { path.add(OscarDestination(screen, JSONObject(params))) }',
       '    override fun pop() { if (path.size > 1) path.removeAt(path.lastIndex) }',
       '}',
       '',
@@ -328,7 +389,8 @@ export function emitMainActivity(entryScreen, screens, config = {}) {
       '    val currentRoute = backStackEntry?.destination?.route',
     ] : [
       `    val navigator = remember { OscarStateNavigator("${entryScreen}") }`,
-      '    val currentRoute = navigator.currentRoute',
+      '    val destination = navigator.current',
+      '    val currentRoute = destination.screen',
     ]),
     '    MaterialTheme {',
     '        Surface(',
@@ -344,16 +406,12 @@ export function emitMainActivity(entryScreen, screens, config = {}) {
       `                    startDestination = "${entryScreen}",`,
       `                    modifier = Modifier.padding(top = if (currentRoute != null && currentRoute != "${entryScreen}") 56.dp else 0.dp)`,
       '                ) {',
-      ...screens.map(screen => [
-        `                    composable("${screen}") {`,
-        `                        ${screen}Screen(actions = ${screen}ActionsImpl(), navigator = navigator)`,
-        '                    }',
-      ]).flat(),
+      ...routeCases,
       '                }',
     ] : [
       `                Box(modifier = Modifier.padding(top = if (currentRoute != "${entryScreen}") 56.dp else 0.dp)) {`,
       '                    when (currentRoute) {',
-      ...screens.map(screen => `                        "${screen}" -> ${screen}Screen(actions = ${screen}ActionsImpl(), navigator = navigator)`),
+      ...staticCases,
       '                    }',
       '                }',
     ]),

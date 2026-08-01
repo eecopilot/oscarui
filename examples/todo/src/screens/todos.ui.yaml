@@ -62,19 +62,49 @@ body:
         title: todo.title
         status: todo.status
         onOpen: openTodo
+        onComplete: completeTodo
+        onDelete: deleteTodo
       - type: button
         role: ghost
         label: View stats
         action: showStats
 
 actions:
+  # 列表增删改现在写在 IR 里,不再藏在原生 steps 黑盒后面:
+  # 追加一行,然后把输入框清空。
   - name: addTodo
-    steps: [validate, save]
+    steps: [validate, persist]
+    mutations:
+      - type: append
+        list: todos
+        values:
+          title: newTodoTitle
+          status: open
+      - type: set
+        state: newTodoTitle
+        value: ""
+  # update/remove 改的都是"触发它的那一行",所以这两个 action 只能从
+  # todos 的 itemTemplate 里触发 —— validate 会盯着这一点。
+  - name: completeTodo
+    mutations:
+      - type: update
+        list: todos
+        values:
+          status: done
+  - name: deleteTodo
+    mutations:
+      - type: remove
+        list: todos
+  # 被点中的那一行决定详情页看到什么:item.field 只在 list itemTemplate 里成立,
+  # 而 openTodo 正是从 TodoRow 里触发的。
   - name: openTodo
     steps: [navigate]
     navigation:
       type: push
       screen: TodoDetail
+      params:
+        todoTitle: item.title
+        todoStatus: item.status
   - name: showStats
     steps: [navigate]
     navigation:
