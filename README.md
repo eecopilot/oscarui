@@ -82,11 +82,13 @@ npm run snapshots
 
 Screenshots are saved under `.aic/snapshots/`.
 
-Compare captured snapshot metadata:
+Compare the iOS and Android screenshots of each screen:
 
 ```sh
 npm run snapshots:diff
 ```
+
+The two platforms capture at different pixel dimensions, so both sides are area-averaged onto a common grid before comparing — the result does not depend on the devices matching. The report gives the share of grid cells that differ and ranks the horizontal bands that differ most, so a truncated or shifted screen points at itself. It reports rather than gates: Material and Cupertino are supposed to look different.
 
 ## Daily Workflow
 

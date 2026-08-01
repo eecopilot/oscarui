@@ -65,13 +65,17 @@
   - [ ] 节点级 a11y 标签(VoiceOver/TalkBack)、动态字体
   - [ ] 文案抽离与多语言资源生成
   - [ ] 验收标准:至少作为独立阶段写入 ROADMAP,不再缺席
-- [ ] **像素级视觉回归**(baseline 回归已完成,跨端一致性仍缺)
-  - 现状(2026-07-30 复核修正):原记录"只比较截图元数据"把两条独立的路径混为一谈了。
-    - baseline 回归**已经是真像素比较**:`compiler/png-diff.mjs` 做 zlib inflate + Paeth 反滤波真解码 PNG,`visual:review` 用它比 `snapshots/baseline/`,`pixelDiffRatio > 0.001` 判定变更、`> 0.05` 或画布尺寸不一致判定高风险。
-    - 仍是元数据比较的是 `snapshots:diff`,也就是 **iOS↔Android 跨端一致性**那条路:`compiler/snapshot-diff.mjs` 只看宽高、字节数差,错位/颜色/截断检测不到,"两端一致"仍靠人眼。
+- [ ] **像素级视觉回归**(baseline 回归与跨端比较均已是真像素,忽略区域与逐屏覆盖仍缺)
+  - 现状(2026-08-01 更新):原记录"只比较截图元数据"把两条独立的路径混为一谈了,2026-07-30 拆开,两条现在都已是真像素比较。
+    - baseline 回归:`compiler/png-diff.mjs` 做 zlib inflate + Paeth 反滤波真解码 PNG,`visual:review` 用它比 `snapshots/baseline/`,`pixelDiffRatio > 0.001` 判定变更、`> 0.05` 或画布尺寸不一致判定高风险。这条路两张图必然同尺寸,所以逐像素比较成立。
+    - **iOS↔Android 跨端一致性**:两端截图尺寸本来就不同,逐像素比较不成立,改用 `comparePngGrid()` 的归一化网格比较(见下一条)。
   - [x] 引入像素 diff(可容忍阈值),与 baseline 基线比较 —— `compiler/png-diff.mjs` + `visual:review`
   - [x] 与 `snapshots:accept` 基线机制打通 —— `acceptVisualBaselines` 写 `snapshots/baseline/`,`reviewVisualBaselines` 读同一目录
-  - [ ] 让 `snapshots:diff` 的跨端比较也走 `comparePngFiles`,替代现在的元数据比较
+  - [x] 让 `snapshots:diff` 的跨端比较也走真像素比较 —— **2026-08-01 完成。** 原记录写的是"改走 `comparePngFiles`",但实测下来这条不成立:iOS 截 1206×2622、Android 截 1080×2400,`comparePngFiles` 遇到画布不一致会直接返回 `sameCanvas:false / pixelDiffRatio:1`,**每一对都是 100% 差异**,比原来的元数据还少信息。跨端要的不是逐像素相等,而是分辨率无关的比较。
+    - 实现:`comparePngGrid()`(`compiler/png-diff.mjs`)把两张图各自面积平均到同一张 24×48 网格再比,问的是"同样的内容在不在同样的位置、同样的颜色"。除了差异比例,还按横向色带排序输出最热的几条——截断和错位会自己指出位置,这正是原来"错位/颜色/截断检测不到"缺的那一半。宽高比只报告不校正:归一化会把两张图拉伸到同一网格,形状差太多时数字就不可信,超过 5% 会在报告里明说。
+    - 不设阈值、不拦截:Material 与 Cupertino 本来就该长得不一样,没有哪个阈值能分开"平台差异"和"bug"。退出码仍然只在找不到配对时为 1。顺带删掉了 PNG 字节数差——压缩后的体积说明不了任何内容问题。
+    - 校验(`npm run pngdiff:test` 锁住 13 条):**同一场景按两端真实截图尺寸(1206×2622 vs 1080×2400)渲染必须读作 0% 差异**,而色带下移、改色、内容截断都必须被抓到且最热色带指向正确区域;同时钉住 `comparePngFiles` 在跨画布时返回 100%(即这个函数存在的理由),以及本方法的下限——每格源像素少于约 10 个时边界量化会产生假差异,截图尺寸远在这个下限之上,但写成断言而不是藏着。fixture 由代码现场生成(含一个最小 PNG 编码器),不依赖 gitignore 掉的 `.aic/snapshots`。
+    - 用真实截图验证:同端 Android compile↔runtime 0.0%、iOS 0.1% 且最热带落在顶部 2–4%——正是状态栏时钟,与文本插值那次记录的现象独立吻合;跨端 Login 11.5%,最热带同样是状态栏。
   - [ ] 忽略区域(ignore regions):目前完全没有,动态内容只能靠全局阈值容忍
   - [ ] **截图未等待应用就绪**(2026-07-30 实测发现):`snapshots:runtime` 在 Android 上截到了启动闪屏,导致 `snapshots:runtime-parity` 报出 7.1% 的假差异;手动重截后同一对比是 0.000%(逐字节相同)。需要在截图前等待首帧/窗口就绪,否则像素 diff 的数字随机不可信。
   - [ ] 截图只覆盖入口屏:`snapshots` 截的是当前显示的屏幕,非入口屏(如 Dashboard)完全不在比对范围内,需要能按屏幕导航后逐屏截图
